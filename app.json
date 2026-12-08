@@ -1,0 +1,25 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/flashlight/flashlight",
+    "pages/blink/blink",
+    "pages/morse/morse",
+    "pages/compass/compass",
+    "pages/alarm/alarm",
+    "pages/clock/clock"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#111827",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "日常工具箱",
+    "backgroundColor": "#0b1020",
+    "backgroundTextStyle": "light"
+  },
+  "permission": {
+    "scope.camera": {
+      "desc": "用于开启手机闪光灯"
+    }
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
