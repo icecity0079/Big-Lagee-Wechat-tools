@@ -1,0 +1,11 @@
+<view class="page" style="background:{{bg}};color:{{fg}}">
+  <view class="back" bindtap="back">‹ 返回</view>
+
+  <view class="clock">{{time}}</view>
+  <view class="date">{{date}}</view>
+
+  <view class="controls">
+    <button size="mini" bindtap="toggleFormat">{{format === 24 ? '12小时制' : '24小时制'}}</button>
+    <button size="mini" bindtap="toggleTheme">{{theme === 'dark' ? '浅色' : '深色'}}</button>
+  </view>
+</view>

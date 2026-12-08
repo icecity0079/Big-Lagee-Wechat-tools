@@ -1,0 +1,90 @@
+.compass-page {
+  justify-content: center;
+}
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rose {
+  position: relative;
+  width: 520rpx;
+  height: 520rpx;
+  border-radius: 50%;
+  border: 2rpx solid #374151;
+  background: radial-gradient(circle, #1f2937 0%, #111827 70%);
+}
+
+.tick {
+  position: absolute;
+  font-size: 28rpx;
+  color: #9ca3af;
+}
+
+.north { top: 16rpx; left: 50%; transform: translateX(-50%); color: #f87171; }
+.south { bottom: 16rpx; left: 50%; transform: translateX(-50%); }
+.east { right: 20rpx; top: 50%; transform: translateY(-50%); }
+.west { left: 20rpx; top: 50%; transform: translateY(-50%); }
+
+.needle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12rpx;
+  height: 380rpx;
+  margin-left: -6rpx;
+  margin-top: -190rpx;
+}
+
+.needle-north,
+.needle-south {
+  position: absolute;
+  left: 0;
+  width: 12rpx;
+  height: 190rpx;
+  border-radius: 6rpx;
+}
+
+.needle-north {
+  top: 0;
+  background: #f87171;
+}
+
+.needle-south {
+  bottom: 0;
+  background: #60a5fa;
+}
+
+.center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: -14rpx;
+  margin-top: -14rpx;
+  border-radius: 50%;
+  background: #e5e7eb;
+}
+
+.degree {
+  margin-top: 48rpx;
+  font-size: 64rpx;
+  font-weight: 700;
+  color: #f9fafb;
+}
+
+.direction {
+  margin-top: 8rpx;
+  font-size: 30rpx;
+  color: #60a5fa;
+}
+
+.error {
+  color: #fca5a5;
+  font-size: 30rpx;
+  text-align: center;
+  line-height: 1.6;
+}

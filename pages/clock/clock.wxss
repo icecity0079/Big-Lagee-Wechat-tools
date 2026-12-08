@@ -1,0 +1,37 @@
+.page {
+  padding: 0;
+  justify-content: center;
+}
+
+.back {
+  position: absolute;
+  left: 40rpx;
+  top: 80rpx;
+  font-size: 32rpx;
+  opacity: 0.7;
+}
+
+.clock {
+  font-size: 150rpx;
+  font-weight: 200;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 4rpx;
+}
+
+.date {
+  margin-top: 24rpx;
+  font-size: 32rpx;
+  opacity: 0.7;
+}
+
+.controls {
+  margin-top: 100rpx;
+  display: flex;
+  gap: 24rpx;
+}
+
+.controls button {
+  background: rgba(128, 128, 128, 0.2);
+  color: inherit;
+  border: 1rpx solid currentColor;
+}

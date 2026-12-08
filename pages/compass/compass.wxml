@@ -1,0 +1,21 @@
+<view class="page compass-page">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+
+  <view wx:else class="wrap">
+    <view class="rose">
+      <view class="tick north">北</view>
+      <view class="tick east">东</view>
+      <view class="tick south">南</view>
+      <view class="tick west">西</view>
+      <view class="needle" style="transform: rotate({{-direction}}deg)">
+        <view class="needle-north"></view>
+        <view class="needle-south"></view>
+      </view>
+      <view class="center"></view>
+    </view>
+
+    <view class="degree">{{direction}}°</view>
+    <view class="direction">{{dirText}}</view>
+    <view class="tip">读数不稳时，请将手机按 8 字形缓慢移动进行校准。</view>
+  </view>
+</view>

@@ -1,0 +1,40 @@
+<view class="page morse-page">
+  <view class="section">
+    <view class="label">输入文字</view>
+    <textarea
+      class="input"
+      placeholder="例如：SOS"
+      value="{{text}}"
+      bindinput="onInput"
+      maxlength="200"
+      auto-height
+    />
+    <button class="btn" bindtap="convert">转换为莫斯码</button>
+  </view>
+
+  <view class="section">
+    <view class="label">莫斯码</view>
+    <view class="morse-box">{{morse || '尚未转换'}}</view>
+  </view>
+
+  <view class="section">
+    <view class="row">
+      <text>速度 {{wpm}} WPM</text>
+    </view>
+    <slider min="5" max="20" step="1" value="{{wpm}}" bindchange="onWpm" show-value activeColor="#a78bfa" />
+
+    <view class="row">
+      <text>用震动输出（关闭则屏幕闪烁）</text>
+      <switch checked="{{vibrate}}" bindchange="onMode" color="#a78bfa" />
+    </view>
+
+    <button class="btn primary" bindtap="play" disabled="{{playing || !morse}}">
+      {{playing ? '发送中…' : '发送'}}
+    </button>
+    <button class="btn" bindtap="stop" disabled="{{!playing}}">停止</button>
+  </view>
+
+  <view class="tip">语音识别将在二期接入，当前可用文本输入转莫斯码。</view>
+
+  <view wx:if="{{overlay}}" class="overlay {{on ? 'on' : ''}}" bindtap="stop"></view>
+</view>
