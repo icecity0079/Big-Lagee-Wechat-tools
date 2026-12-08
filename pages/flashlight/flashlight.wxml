@@ -1,0 +1,28 @@
+<view class="page flashlight-page">
+  <camera
+    wx:if="{{cameraMounted}}"
+    device-position="back"
+    flash="{{flash}}"
+    bind:initdone="onInitDone"
+    bind:error="onCameraError"
+    class="hidden-camera"
+  ></camera>
+
+  <view class="status {{isOn ? 'on' : ''}}">
+    {{isStarting ? '正在开启' : (permissionDenied ? '需要相机权限' : (isOn ? '闪光灯已开启' : '闪光灯已关闭'))}}
+  </view>
+
+  <button class="power {{isOn ? 'on' : ''}}" bindtap="toggle" disabled="{{isStarting}}">
+    {{permissionDenied ? '去授权' : (isOn ? '关闭' : '开启')}}
+  </button>
+
+  <button class="secondary" bindtap="toggleScreen">
+    {{screenOn ? '关闭屏幕光' : '屏幕光备用'}}
+  </button>
+
+  <view class="tip">
+    优先调用手机真实闪光灯，需要相机权限；若设备或权限不支持，可使用屏幕光备用。
+  </view>
+
+  <view wx:if="{{screenOn}}" class="screen-light" bindtap="toggleScreen"></view>
+</view>

@@ -1,0 +1,23 @@
+<view class="page index-page">
+  <view class="hero">
+    <view class="hero-title">日常工具箱</view>
+    <view class="hero-sub">手电筒 · 闪光 · 莫斯码 · 指南针</view>
+  </view>
+
+  <view class="grid">
+    <view
+      class="item"
+      wx:for="{{tools}}"
+      wx:key="url"
+      hover-class="item-hover"
+      bindtap="go"
+      data-url="{{item.url}}"
+    >
+      <view class="icon" style="background:{{item.color}}">{{item.icon}}</view>
+      <text class="name">{{item.name}}</text>
+      <text class="desc">{{item.desc}}</text>
+    </view>
+  </view>
+
+  <view class="tip">提示：闪烁灯与警示灯含高频光，使用时请注意用眼安全。</view>
+</view>

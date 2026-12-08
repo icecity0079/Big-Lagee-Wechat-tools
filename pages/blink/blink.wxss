@@ -1,0 +1,54 @@
+.page {
+  padding: 0;
+  justify-content: center;
+}
+
+.content {
+  width: 100%;
+  padding: 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #e5e7eb;
+}
+
+.title {
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.sub {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #9ca3af;
+}
+
+slider {
+  width: 100%;
+  margin-top: 60rpx;
+}
+
+.row {
+  width: 100%;
+  margin-top: 40rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 28rpx;
+}
+
+.action {
+  margin-top: 80rpx;
+  width: 400rpx;
+  background: #fbbf24;
+  color: #111827;
+  font-weight: 700;
+}
+
+.warn {
+  margin-top: 48rpx;
+  font-size: 22rpx;
+  color: #fca5a5;
+  text-align: center;
+  line-height: 1.6;
+}

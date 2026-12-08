@@ -1,0 +1,24 @@
+<view class="page" style="background:{{bg}}">
+  <view class="content">
+    <view class="title">闪烁灯</view>
+    <view class="sub">频率 {{freq}} Hz（已限制不超过 3Hz）</view>
+
+    <slider
+      min="0.5"
+      max="3"
+      step="0.5"
+      value="{{freq}}"
+      show-value
+      bindchange="onFreq"
+      activeColor="#fbbf24"
+    />
+
+    <view class="row">
+      <text>伴随震动</text>
+      <switch checked="{{vibrate}}" bindchange="onVibrate" color="#fbbf24" />
+    </view>
+
+    <button class="action" bindtap="toggle">{{running ? '停止' : '开始'}}</button>
+    <view class="warn">光敏性癫痫警示：高频闪光可能诱发不适，请谨慎使用。</view>
+  </view>
+</view>
