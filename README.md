@@ -5,7 +5,7 @@
 ## 本地运行
 
 1. 打开**微信开发者工具** → 导入项目 → 选择本目录。
-2. AppID 可选择「测试号」（当前 `project.config.json` 中为 `touristappid`），或替换为你自己的 AppID。
+2. `project.config.json` 中已配置真实 AppID：`wx7787ed32fade5251`；如需用测试号可自行改为 `touristappid`。
 3. 编译后即可在模拟器/真机预览。
 
 > 真机功能说明：手电筒需要相机权限；指南针需要设备支持；闪烁类工具请注意用眼安全。
@@ -23,6 +23,8 @@ pages/alarm                    警示灯
 pages/clock                    全屏时钟
 utils/morse.js                 莫斯码工具
 scripts/validate.js            本地校验脚本
+scripts/upload.template.js     上传脚本模板（无密钥，可安全入库）
+SUBMISSION_GUIDE.md            上传/提审全流程交接说明（含踩坑记录）
 ```
 
 ## 本地校验
@@ -33,8 +35,15 @@ node scripts/validate.js
 
 该脚本会检查所有必需页面文件是否存在、JSON 是否合法、JS 语法是否通过。
 
+## 上传与提审
+
+完整流程见 **[SUBMISSION_GUIDE.md](./SUBMISSION_GUIDE.md)**。要点：
+
+- 代码上传用 `miniprogram-ci`（模板见 `scripts/upload.template.js`），上传为开发版并生成预览二维码。
+- **自主注册的小程序无法通过 API 提审**：`wxa/submit_audit` 返回 `86000`，隐私配置接口也只对第三方代开发有效；这两件事必须在 mp 后台手动完成。
+- 仓库中**不含任何密钥、AppSecret 或密码**；接手者需向用户另行索取。
+
 ## 待接入（二期）
 
 - 莫斯语音识别：微信同声传译插件 `WechatSI.speechToText` 或后端 ASR。
 - 警示灯音效：放入合法来源的 mp3 后用 `InnerAudioContext` 播放。
-- 代码上传与提审：使用 `miniprogram-ci` 上传 + 微信开放接口 `wxa/submit_audit` 提审。
