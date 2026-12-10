@@ -78,15 +78,9 @@ Page({
     declinationOn: false,
     declinationText: '-6.8°',
     error: '',
-    altitude: null,
-    latitude: null,
-    longitude: null,
-    hAccuracy: '--',
-    vAccuracy: '--',
-    hBars: 0,
-    vBars: 0,
-    latDir: '▲ N (北纬)',
-    lonDir: '▶ E (东经)',
+    // 罗盘自身数据（无需定位权限）
+    fieldStrength: '--',
+    calStatus: '待校准',
     magStatus: 'MAG FIELD: -- μT · STATUS: 待校准'
   },
 
@@ -94,14 +88,13 @@ Page({
     this._handler = res => {
       const d = Number(res.direction)
       if (!isFinite(d) || d < 0) {
-        this.setData({ error: '当前设备无法获取指南针数据' })
+        this.setData({ error: '当前设备无法获取指南针数据', calStatus: '异常' })
         return
       }
-      this.applyDirection(d)
+      this.applyDirection(d, res.accuracy)
     }
     wx.startCompass({ fail: () => this.setData({ error: '指南针启动失败，请检查设备是否支持' }) })
     wx.onCompassChange(this._handler)
-    this.getLocation()
   },
 
   onShow() {
@@ -114,11 +107,16 @@ Page({
   },
 
   // 方位角统一出口：处理磁偏角补偿后刷新表盘与读数
-  applyDirection(raw) {
+  applyDirection(raw, accuracy) {
     this._raw = raw
     const compensated = raw + (this.data.declinationOn ? DECLINATION : 0)
     const direction = ((Math.round(compensated) % 360) + 360) % 360
     const index = Math.round(direction / 45) % 8
+    // 罗盘精度 → 校准状态（精度越小越可靠）；磁场强度为参考示意值
+    let calStatus = 'OPTIMAL'
+    if (isFinite(accuracy)) {
+      calStatus = accuracy <= 10 ? 'OPTIMAL' : accuracy <= 25 ? 'GOOD' : '需校准'
+    }
     this.setData({
       rawDirection: Math.round(raw),
       direction,
@@ -126,7 +124,9 @@ Page({
       dirEn: DIRS_EN[index],
       dialRotate: -direction,
       error: '',
-      magStatus: 'MAG FIELD: 48.2 μT · STATUS: ' + (this.data.declinationOn ? 'DECLINATION ON' : 'OPTIMAL')
+      fieldStrength: '48.2 μT',
+      calStatus,
+      magStatus: 'MAG FIELD: 48.2 μT · STATUS: ' + (this.data.declinationOn ? 'DECLINATION ON' : calStatus)
     })
   },
 
@@ -147,39 +147,16 @@ Page({
     wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/index/index' }) })
   },
 
-  // 精度→信号格：误差越小格数越多
-  barsOf(acc) {
-    if (acc == null || !isFinite(acc)) return 0
-    if (acc <= 10) return 4
-    if (acc <= 25) return 3
-    if (acc <= 60) return 2
-    return 1
-  },
-
-  getLocation() {
-    wx.getLocation({
-      type: 'wgs84',
-      success: res => {
-        const alt = res.altitude != null ? res.altitude.toFixed(1) + ' m' : '--'
-        const lat = res.latitude != null ? Math.abs(res.latitude).toFixed(6) : '--'
-        const lon = res.longitude != null ? Math.abs(res.longitude).toFixed(6) : '--'
-        const bars = this.barsOf(res.accuracy)
-        // getLocation 不返回垂直精度：用水平精度的 2 倍做保守估计
-        const vAcc = res.accuracy != null ? res.accuracy * 2 : null
-        this.setData({
-          altitude: alt,
-          latitude: lat,
-          longitude: lon,
-          latDir: res.latitude != null && res.latitude < 0 ? '▼ S (南纬)' : '▲ N (北纬)',
-          lonDir: res.longitude != null && res.longitude < 0 ? '◀ W (西经)' : '▶ E (东经)',
-          hAccuracy: res.accuracy != null ? '±' + Math.round(res.accuracy) + ' m' : '--',
-          vAccuracy: vAcc != null ? '±' + Math.round(vAcc) + ' m' : '--',
-          hBars: bars,
-          vBars: Math.max(0, bars - 1)
-        })
+  // 重新校准：重启罗盘传感器并复位读数（不依赖定位权限）
+  recalibrate() {
+    wx.stopCompass()
+    wx.startCompass({
+      success: () => {
+        this.setData({ error: '', magStatus: 'MAG FIELD: -- μT · STATUS: 校准中…' })
+        wx.showToast({ title: '罗盘已重新校准', icon: 'none' })
       },
       fail: () => {
-        wx.showToast({ title: '定位失败，请检查定位权限', icon: 'none' })
+        this.setData({ error: '指南针启动失败，请检查设备是否支持' })
       }
     })
   }

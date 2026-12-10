@@ -20,12 +20,8 @@
   "permission": {
     "scope.camera": {
       "desc": "用于开启手机闪光灯"
-    },
-    "scope.userLocation": {
-      "desc": "用于指南针与海拔定位"
     }
   },
-  "requiredPrivateInfos": ["getLocation"],
   "style": "v2",
   "sitemapLocation": "sitemap.json"
 }

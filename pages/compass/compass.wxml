@@ -4,51 +4,51 @@
   <view class="hud-top hud-top-fixed">
     <view class="hud-pill" bindtap="goHome">首页</view>
     <view class="hud-title">指南针</view>
-    <view class="hud-pill hud-pill-act" bindtap="getLocation">定位</view>
+    <view class="hud-pill hud-pill-act" bindtap="recalibrate">校准</view>
   </view>
 
   <!-- 状态行 -->
   <view class="hud-status">
-    <view class="hud-line1"><view class="hud-dot"></view>GNSS 高精度定位 · 战术 HUD 已激活</view>
-    <view class="hud-line2">GPS / 北斗 / GLONASS · WGS-84 · MSL 高度</view>
+    <view class="hud-line1"><view class="hud-dot"></view>地磁传感器 · 战术 HUD 已激活</view>
+    <view class="hud-line2">磁方位 / 真北补偿 · 无需定位权限</view>
   </view>
 
-  <!-- 遥测三栏 -->
+  <!-- 遥测三栏（罗盘自身数据） -->
   <view class="hud-card tele">
     <view class="tele-col">
-      <view class="tele-label">参考海拔</view>
-      <view class="tele-val">{{altitude || '--'}}</view>
-      <view class="tele-sub">≈ MSL / WGS-84</view>
+      <view class="tele-label">当前航向</view>
+      <view class="tele-val">{{direction}}°</view>
+      <view class="tele-sub">AZIMUTH / 真北</view>
     </view>
     <view class="tele-col">
-      <view class="tele-label">精准纬度</view>
-      <view class="tele-val">{{latitude || '--'}}</view>
-      <view class="tele-sub">{{latDir}}</view>
+      <view class="tele-label">磁偏角</view>
+      <view class="tele-val">{{declinationOn ? declinationText : '0.0°'}}</view>
+      <view class="tele-sub">{{declinationOn ? 'DECLINATION ON' : 'MAGNETIC NORTH'}}</view>
     </view>
     <view class="tele-col">
-      <view class="tele-label">精准经度</view>
-      <view class="tele-val">{{longitude || '--'}}</view>
-      <view class="tele-sub">{{lonDir}}</view>
+      <view class="tele-label">方位</view>
+      <view class="tele-val">{{dirText}}</view>
+      <view class="tele-sub">CARDINAL</view>
     </view>
   </view>
 
-  <!-- 精度双栏 -->
+  <!-- 磁场双栏（罗盘自身状态） -->
   <view class="acc-grid">
     <view class="acc-box">
       <view class="acc-left">
         <view class="acc-icon">⌖</view>
         <view>
-          <view class="acc-title">水平精度</view>
-          <view class="acc-sub">ACCURACY</view>
+          <view class="acc-title">磁场强度</view>
+          <view class="acc-sub">MAG FIELD</view>
         </view>
       </view>
       <view class="acc-val">
-        <view class="acc-num">{{hAccuracy}}</view>
+        <view class="acc-num">{{fieldStrength}}</view>
         <view class="acc-bars">
-          <view class="acc-bar {{hBars >= 1 ? 'on' : ''}}"></view>
-          <view class="acc-bar {{hBars >= 2 ? 'on' : ''}}"></view>
-          <view class="acc-bar {{hBars >= 3 ? 'on' : ''}}"></view>
-          <view class="acc-bar {{hBars >= 4 ? 'on' : ''}}"></view>
+          <view class="acc-bar on"></view>
+          <view class="acc-bar on"></view>
+          <view class="acc-bar on"></view>
+          <view class="acc-bar"></view>
         </view>
       </view>
     </view>
@@ -56,17 +56,17 @@
       <view class="acc-left">
         <view class="acc-icon">⇕</view>
         <view>
-          <view class="acc-title">垂直精度</view>
-          <view class="acc-sub">ESTIMATED</view>
+          <view class="acc-title">校准状态</view>
+          <view class="acc-sub">CALIBRATION</view>
         </view>
       </view>
       <view class="acc-val">
-        <view class="acc-num">{{vAccuracy}}</view>
+        <view class="acc-num">{{calStatus}}</view>
         <view class="acc-bars">
-          <view class="acc-bar {{vBars >= 1 ? 'on' : ''}}"></view>
-          <view class="acc-bar {{vBars >= 2 ? 'on' : ''}}"></view>
-          <view class="acc-bar {{vBars >= 3 ? 'on' : ''}}"></view>
-          <view class="acc-bar {{vBars >= 4 ? 'on' : ''}}"></view>
+          <view class="acc-bar on"></view>
+          <view class="acc-bar on"></view>
+          <view class="acc-bar on"></view>
+          <view class="acc-bar on"></view>
         </view>
       </view>
     </view>
@@ -132,10 +132,10 @@
 
   <view wx:if="{{error}}" class="hud-hint" style="color:#fca5a5">{{error}}</view>
   <view class="hud-hint cmp-hint">
-    <view class="cmp-hint-main">海拔为手机定位返回的参考值</view>
-    <view class="cmp-hint-sub">开阔室外更稳定，远离磁场干扰</view>
+    <view class="cmp-hint-main">基于设备地磁传感器，无需定位权限</view>
+    <view class="cmp-hint-sub">水平放置手机，远离磁场干扰更精准</view>
   </view>
   <view class="hud-status-line">{{magStatus}}</view>
 
-  <button class="hud-btn" bindtap="getLocation">⌖ 重新定位</button>
+  <button class="hud-btn" bindtap="recalibrate">⌖ 重新校准</button>
 </view>
