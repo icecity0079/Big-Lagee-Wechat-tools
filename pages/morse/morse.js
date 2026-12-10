@@ -264,26 +264,36 @@ Page({
       return false
     }
     this._stop = false
+    this._seqActive = true
     let sounded = false
     if (opts.audio) {
       this._ensureAudio()
       if (this._master) { try { this._master.gain.value = 1 } catch (e) {} }
     }
     wx.setKeepScreenOn && wx.setKeepScreenOn({ keepScreenOn: true })
-    for (const step of steps) {
-      if (this._stop) break
-      this.setData({ signalOn: !!step.on })
-      if (step.on) {
-        if (opts.audio) sounded = this._beep(step.ms, opts.freq || this.data.pitch) || sounded
-        if (opts.flash) this.setData({ flashOn: true })
-        if (opts.torch) this.setData({ torchOn: true })
-      } else {
-        if (opts.flash) this.setData({ flashOn: false })
-        if (opts.torch) this.setData({ torchOn: false })
+    // 关键：只在信号状态真正翻转时才下发 setData。
+    // 空格（词间隔 "/"）及字母间会产生连续多个 off step，若每步都 setData 重复的
+    // torchOn:false，会让 camera 的 flash 属性被高频重设，部分机型 torch 熄灭后
+    // 不再恢复，表现为"遇到空格就中断"。合并连续同态可彻底避免该问题。
+    let curOn = null
+    try {
+      for (const step of steps) {
+        if (this._stop) break
+        const on = !!step.on
+        if (on !== curOn) {
+          curOn = on
+          const patch = { signalOn: on }
+          if (opts.flash) patch.flashOn = on
+          if (opts.torch) patch.torchOn = on
+          this.setData(patch)
+          if (on && opts.audio) sounded = this._beep(step.ms, opts.freq || this.data.pitch) || sounded
+        }
+        await morse.sleep(step.ms)
       }
-      await morse.sleep(step.ms)
+    } finally {
+      this._end()
+      this._seqActive = false
     }
-    this._end()
     if (opts.audio && !sounded) wx.showToast({ title: '当前环境不支持发声', icon: 'none' })
     return true
   },
@@ -299,7 +309,9 @@ Page({
   onTorchReady() { this.setData({ torchReady: true, torchError: '' }) },
   onTorchError() {
     this.setData({ torchReady: false, torchError: '相机初始化失败' })
-    if (this.data.torching) {
+    // 仅在"等待相机就绪"阶段报错才终止；发码途中（_seqActive）忽略瞬时错误，
+    // 否则会误卸载 camera 导致闪光灯中途熄灭，表现为"空格后中断"。
+    if (this.data.torching && !this._seqActive) {
       this.setData({ torching: false })
       wx.showToast({ title: '闪光灯不可用，请用屏幕闪光', icon: 'none' })
     }
