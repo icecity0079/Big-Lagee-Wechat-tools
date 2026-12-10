@@ -1,0 +1,108 @@
+page {
+  background: #000;
+}
+
+.sl-page {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+}
+
+.light-layer {
+  position: absolute;
+  inset: 0;
+  transition: background 0.2s ease, opacity 0.25s ease;
+}
+
+/* 顶部：距屏幕顶端 10%（独立类名，避免与全局 .topbar 的 width:100% 冲突） */
+.sl-top {
+  position: absolute;
+  top: 10vh;
+  left: 24rpx;
+  right: 24rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 10;
+}
+
+.capsule {
+  background: rgba(18, 20, 26, 0.72);
+  color: #f3f4f6;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  border-radius: 999rpx;
+  padding: 14rpx 26rpx;
+  font-size: 26rpx;
+  backdrop-filter: blur(8rpx);
+}
+
+/* 底部：开始 / 停止 */
+.bottom-bar {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 56rpx;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.action-btn {
+  width: 100%;
+  height: 92rpx;
+  line-height: 92rpx;
+  padding: 0;
+  font-size: 32rpx;
+  font-weight: 700;
+  border-radius: 999rpx;
+  border: none;
+}
+.l-btn-danger { background: #ef4444; color: #fff; }
+.l-btn-primary { background: #22d3ee; color: #06121a; }
+.tap-hint {
+  margin-top: 16rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* 配置面板：弹出式，位于按钮上方 */
+.sheet {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 220rpx;
+  z-index: 20;
+  background: rgba(14, 16, 22, 0.94);
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  border-radius: 32rpx;
+  padding: 30rpx 26rpx 24rpx;
+  box-sizing: border-box;
+  color: #f3f4f6;
+  box-shadow: 0 12rpx 48rpx rgba(0, 0, 0, 0.55);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.sheet.hidden {
+  opacity: 0;
+  transform: translateY(24rpx);
+  pointer-events: none;
+}
+
+.panel-title {
+  font-size: 26rpx;
+  color: #9ca3af;
+  margin-bottom: 18rpx;
+}
+
+.slider-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 25rpx;
+  color: #cbd5e1;
+  margin: 10rpx 0 4rpx;
+}
+
+.slider-label .val {
+  color: #22d3ee;
+  font-weight: 700;
+}

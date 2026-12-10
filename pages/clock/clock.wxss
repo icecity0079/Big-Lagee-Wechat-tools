@@ -1,37 +1,314 @@
-.page {
-  padding: 0;
-  justify-content: center;
-}
+page { background: #000; }
 
-.back {
-  position: absolute;
-  left: 40rpx;
-  top: 80rpx;
-  font-size: 32rpx;
-  opacity: 0.7;
-}
-
-.clock {
-  font-size: 150rpx;
-  font-weight: 200;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 4rpx;
-}
-
-.date {
-  margin-top: 24rpx;
-  font-size: 32rpx;
-  opacity: 0.7;
-}
-
-.controls {
-  margin-top: 100rpx;
+.clock-page {
+  position: relative;
+  /* 固定高度而不是 min-height：flex:1 的子项只有父级有确定高度才能均分空白，
+     否则 .clock-main 会塌成内容高度，时间块整体偏上 */
+  height: 100vh;
+  padding: 28rpx 24rpx 60rpx;
   display: flex;
-  gap: 24rpx;
+  flex-direction: column;
+  align-items: center;
+  background: #000000;
+  color: #ffffff;
+  box-sizing: border-box;
 }
 
-.controls button {
-  background: rgba(128, 128, 128, 0.2);
-  color: inherit;
-  border: 1rpx solid currentColor;
+/* 横屏显示：整页旋转 90°，逻辑宽度变成 100vh */
+.clock-page.landscape {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  height: 100vw;
+  min-height: 0;
+  padding: 0;
+  transform-origin: top left;
+  transform: translateX(100vw) rotate(90deg);
+  overflow: hidden;
 }
+
+/* 顶栏与「屏幕光」的胶囊同一高度：距屏幕顶端 10% */
+.clock-top {
+  position: absolute;
+  top: 10vh;
+  left: 24rpx;
+  right: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 15;
+  transition: opacity 0.2s ease;
+}
+.clock-top.hide { opacity: 0; }
+/* 横屏下按钮组紧凑居中，并沿页面纵向（旋转后即屏幕向下）整体下移一个按钮高度 60rpx。
+   这样「按钮下方」有明确基准，主时间与辅助信息可以按按钮高度依次排布。 */
+.clock-page.landscape .clock-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 16rpx 26rpx 0;
+  box-sizing: border-box;
+  justify-content: center;
+  gap: 20rpx;
+  transform: translateX(60rpx);
+}
+
+.capsule {
+  background: rgba(18, 20, 26, 0.72);
+  color: #f3f4f6;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  border-radius: 999rpx;
+  padding: 14rpx 26rpx;
+  font-size: 26rpx;
+  backdrop-filter: blur(8rpx);
+}
+
+.clock-seg {
+  flex: 1;
+  margin: 0 16rpx;
+  background: rgba(128, 128, 128, 0.15);
+}
+.clock-page.landscape .clock-seg { flex: 0 0 auto; width: 34vh; }
+.clock-seg .seg-item { color: inherit; opacity: 0.6; padding: 10rpx 0; }
+.clock-seg .seg-item.active { opacity: 1; background: rgba(128, 128, 128, 0.35); color: inherit; }
+
+.clock-main {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease;
+}
+/* 横屏：主时间横向居中由 align-items:center 保证；纵向从按钮下方一个按钮高度处开始，
+   底部同样留一个按钮高度，避免辅助信息贴边。 */
+.clock-page.landscape .clock-main {
+  justify-content: flex-start;
+  /* 按钮下移 60rpx + 按钮高 60rpx 后，时间上端再留一个按钮高度 60rpx */
+  padding: 90rpx 0 90rpx;
+  box-sizing: border-box;
+}
+.clock-page.landscape .big-time { font-size: 18vh; }
+
+/* 竖屏打开设置面板时整体上移，避免面板压住下方日期块 */
+.clock-page.shift .clock-main { transform: translateY(-10vh); }
+.clock-page.shift .big-time { font-size: 140rpx; }
+
+/* 时间字号：静态值按「8 个字符总宽 ≈ 4.1 倍字号」估到 175rpx（约 96% 屏宽），
+   作为 JS 未执行 / 测量不可用时的兜底。真机系统字体数字宽度差异很大，
+   固定 rpx 常会明显偏小，所以 clock.js 会用 SelectorQuery 实测文本宽度，
+   再反算 font-size 通过内联样式覆盖，把时间行精确撑到屏宽的 90%。
+   整页旋转的横屏布局宽度是 100vh，用 vh 单位单独给一档。 */
+.big-time {
+  font-size: 175rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.clock-page.landscape .big-time { font-size: 18vh; }
+/* 整页旋转 90° 后，视觉「上下」对应 CSS 的 top 方向（需 position:relative），
+   而 transform:translateX 实际只改视觉左右，不能用来拉开上下距离。
+   角标底边与数字顶边原本重叠约 15px，主时钟下移 4vh 后重叠归零、角标正好浮在数字上方。 */
+.clock-page.landscape .time-block .big-time { position: relative; top: 4vh; }
+
+/* 12 小时制的「上午 AM / 下午 PM」角标：绝对定位，不参与 .big-time 的宽度自适应测量。
+   放在时间左上角，垂直方向占用时间上方留白，不横向撑开布局。 */
+.time-block { position: relative; display: inline-flex; }
+.ampm {
+  position: absolute;
+  top: -36rpx;
+  left: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.82;
+  white-space: nowrap;
+  letter-spacing: 2rpx;
+}
+/* 横屏整页旋转 90°，CSS left 对应视觉左侧；top 方向与竖屏相反，单独调到贴近时间 */
+.clock-page.landscape .ampm { left: 0; right: auto; top: 1.2vh; font-size: 2.8vh; }
+
+/* 西历 / 农历 双栏：主行同一水平线，下方各带两行补充信息 */
+.date-grid {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  max-width: 680rpx;
+  margin-top: 42rpx;
+}
+.date-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+}
+.date-col + .date-col { border-left: 1rpx solid rgba(255, 255, 255, 0.14); }
+.d-main {
+  font-size: 42rpx;
+  font-weight: 600;
+  opacity: 0.94;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.d-sub {
+  font-size: 34rpx;
+  opacity: 0.58;
+  margin-top: 8rpx;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+/* 辅助信息字号约为主时间的 2/3；与主时间距离（2.6vh）明显大于行间距（0.8vh）；
+   整块底部由 .clock-main 的 padding-bottom 留出一个按钮高度，不贴边。 */
+.clock-page.landscape .date-grid { max-width: 62vh; margin-top: 4.6vh; }
+.clock-page.landscape .d-main { font-size: 2.8vh; }
+.clock-page.landscape .d-sub { font-size: 2.3vh; margin-top: 0.8vh; }
+
+/* 计时状态行 */
+.timer-state {
+  margin-top: 24rpx;
+  font-size: 34rpx;
+  opacity: 0.66;
+  letter-spacing: 1rpx;
+}
+.clock-page.landscape .timer-state { font-size: 2vh; margin-top: 4.6vh; }
+
+.timer-btns {
+  display: flex;
+  gap: 18rpx;
+  width: 100%;
+  padding: 0 40rpx;
+  box-sizing: border-box;
+  margin-bottom: 130rpx;   /* 让开右下角的横竖屏快捷键 */
+  transition: opacity 0.15s ease;
+}
+/* 面板展开时收起，避免被面板压住一半 */
+.timer-btns.gone { opacity: 0; pointer-events: none; }
+.tbtn {
+  flex: 1;
+  height: 84rpx;
+  line-height: 84rpx;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  border: 1rpx solid rgba(255, 255, 255, 0.2);
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  text-align: center;
+  box-sizing: border-box;
+  transition: opacity 0.15s ease;
+}
+.tbtn-primary {
+  background: #22d3ee;
+  color: #06121a;
+  border-color: transparent;
+  font-weight: 700;
+}
+/* 当前动作不可用（运行中不能再点开始、暂停同理） */
+.tbtn.off { opacity: 0.34; }
+
+/* 控制面板 */
+.control {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 130rpx;
+  padding: 32rpx;
+  background: rgba(16, 18, 24, 0.98);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  border-radius: 32rpx;
+  color: #e5e7eb;
+  z-index: 20;
+}
+.clock-page.landscape .control {
+  left: 12vh;
+  right: 12vh;
+  bottom: 8vh;
+}
+.control-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
+.control-title { font-size: 34rpx; font-weight: 700; color: #fff; }
+.close {
+  width: 58rpx; height: 58rpx; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); color: #fff;
+  font-size: 38rpx; text-align: center; line-height: 58rpx;
+}
+.control-label {
+  font-size: 27rpx; color: #9ca3af; margin: 18rpx 0 14rpx;
+  display: flex; justify-content: space-between;
+}
+.control-sub { font-size: 22rpx; color: #6b7280; }
+
+.countdown-row { display: flex; gap: 12rpx; }
+/* 档位 / 输入框 / 设定按钮统一 76rpx 高，视觉上同一行 */
+.cd-chip {
+  flex: 1;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 16rpx;
+  font-size: 25rpx;
+  border: 1rpx solid transparent;
+  box-sizing: border-box;
+}
+.cd-chip.on { background: rgba(34, 211, 238, 0.18); border-color: #22d3ee; color: #22d3ee; }
+
+.custom-row { display: flex; align-items: center; gap: 10rpx; }
+.num-input {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  line-height: 76rpx;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-radius: 16rpx;
+  text-align: center;
+  font-size: 30rpx;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+.colon { color: #6b7280; font-size: 28rpx; }
+.custom-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+.custom-hint { font-size: 22rpx; color: #6b7280; }
+.set-btn {
+  height: 76rpx;
+  line-height: 76rpx;
+  margin: 0;
+  padding: 0 44rpx;
+  background: #22c55e;
+  color: #fff;
+  border-radius: 16rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* 旋转快捷键 */
+.rotate-btn {
+  position: absolute;
+  right: 24rpx;
+  bottom: 40rpx;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border-radius: 999rpx;
+  padding: 12rpx 26rpx;
+  font-size: 24rpx;
+  z-index: 30;
+  transition: opacity 0.2s ease;
+}
+.rotate-btn.dim { opacity: 0; }
+/* 横屏下顶栏与旋转按钮同时显示；旋转按钮放到顶栏同排的角落，避免压住计时页底部按钮 */
+.clock-page.landscape .rotate-btn { right: 4vh; bottom: auto; top: 2vh; }

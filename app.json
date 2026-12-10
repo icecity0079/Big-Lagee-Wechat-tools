@@ -2,24 +2,30 @@
   "pages": [
     "pages/index/index",
     "pages/flashlight/flashlight",
-    "pages/blink/blink",
+    "pages/screenlight/screenlight",
+    "pages/light/light",
     "pages/morse/morse",
     "pages/compass/compass",
-    "pages/alarm/alarm",
-    "pages/clock/clock"
+    "pages/clock/clock",
+    "pages/level/level",
+    "pages/danmu/danmu"
   ],
   "window": {
     "navigationBarBackgroundColor": "#111827",
     "navigationBarTextStyle": "white",
-    "navigationBarTitleText": "日常工具箱",
+    "navigationBarTitleText": "",
     "backgroundColor": "#0b1020",
     "backgroundTextStyle": "light"
   },
   "permission": {
     "scope.camera": {
       "desc": "用于开启手机闪光灯"
+    },
+    "scope.userLocation": {
+      "desc": "用于指南针与海拔定位"
     }
   },
+  "requiredPrivateInfos": ["getLocation"],
   "style": "v2",
   "sitemapLocation": "sitemap.json"
 }

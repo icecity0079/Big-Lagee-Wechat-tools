@@ -1,70 +1,52 @@
-.index-page {
-  padding: 40rpx 28rpx;
+.index-page { padding: 24rpx 22rpx 60rpx; }
+
+/* 顶部三态胶囊：原地切换底色 */
+.theme-bar { width: 100%; margin-bottom: 26rpx; }
+.theme-seg {
+  background: var(--card);
+  border: 1rpx solid var(--line);
+  box-shadow: var(--shadow);
+  padding: 8rpx;
+}
+.theme-seg .seg-item {
+  font-size: 27rpx;
+  padding: 16rpx 0;
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
-.hero {
-  width: 100%;
-  margin-bottom: 40rpx;
-}
-
-.hero-title {
-  font-size: 52rpx;
-  font-weight: 700;
-  color: #f9fafb;
-}
-
-.hero-sub {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  color: #9ca3af;
-}
-
-.grid {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
+.grid { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; }
 .item {
-  width: 47%;
-  background: #151b2e;
-  border: 1rpx solid #232b42;
-  border-radius: 24rpx;
-  padding: 28rpx 20rpx;
-  margin-bottom: 24rpx;
+  width: 47.5%;
+  background: var(--card);
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
+  padding: 22rpx 20rpx 24rpx;
+  margin-bottom: 22rpx;
   display: flex;
   flex-direction: column;
+}
+.item-hover { transform: scale(0.97); opacity: 0.9; }
+.thumb {
+  width: 100%;
+  height: 180rpx;
+  border-radius: 22rpx;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 40rpx rgba(255,255,255,0.15);
 }
-
-.item-hover {
-  background: #1c243b;
-  transform: scale(0.98);
-}
-
-.icon {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 24rpx;
-  color: #0b1020;
-  font-size: 40rpx;
+.icon-box {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 26rpx;
+  background: rgba(255,255,255,0.28);
+  color: #fff;
+  font-size: 44rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  text-shadow: 0 2rpx 8rpx rgba(0,0,0,0.25);
 }
-
-.name {
-  margin-top: 20rpx;
-  font-size: 30rpx;
-  color: #f3f4f6;
-  font-weight: 600;
-}
-
-.desc {
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  color: #6b7280;
-  text-align: center;
-}
+.name { margin-top: 20rpx; font-size: 32rpx; color: var(--text); font-weight: 700; }
+.desc { margin-top: 6rpx; font-size: 23rpx; color: var(--text-sub); }

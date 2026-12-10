@@ -13,7 +13,10 @@ const required = [
   'pages/index/index.json',
   'pages/index/index.wxml',
   'pages/index/index.wxss',
-  'utils/morse.js'
+  'utils/morse.js',
+  'utils/lunar.js',
+  'utils/palette.js',
+  'images/torch-body.png'
 ]
 const pages = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).pages
 pages.forEach(p => {

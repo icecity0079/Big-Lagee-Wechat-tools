@@ -1,0 +1,99 @@
+<view class="hud-page">
+  <!-- 顶栏脱离文档流：状态行接在页面顶部，单行显示不会被按钮压住 -->
+  <view class="hud-top-fixed-spacer"></view>
+  <view class="hud-top hud-top-fixed">
+    <view class="hud-pill" bindtap="goHome">首页</view>
+    <view class="hud-title">水平仪</view>
+    <view class="hud-pill hud-pill-act" bindtap="calibrate">校准</view>
+  </view>
+
+  <!-- 状态 + 使用提示 -->
+  <view class="hud-status">
+    <view class="hud-line1"><view class="hud-dot" style="background:#34d399;box-shadow:0 0 12rpx #34d399"></view>IMU 惯性遥测 · 双轴倾角仪已激活</view>
+    <view class="hud-line2">MEMS 6-AXIS · RATE 120Hz · ±2G</view>
+    <view class="lv-sub">
+      <text class="lv-tips">将手机平放在桌面或物体表面，气泡居中即接近水平</text>
+      <text class="lv-tech">{{calibrated ? 'CAL: ACTIVE' : 'CAL: DEFAULT'}} · ±0.05°</text>
+    </view>
+  </view>
+
+  <!-- 顶部战术徽章：压在状态行左右两端，把浮起顶栏下方的空白利用起来 -->
+  <view class="lv-top-badges">
+    <view class="lv-badge b-tl"><view class="lv-badge-k">LEVEL</view><view class="lv-badge-v">{{isLevel ? 'LOCK' : 'DRIFT'}}</view></view>
+    <view class="lv-badge b-tr"><view class="lv-badge-k">AXIS CAL</view><view class="lv-badge-v">{{calibrated ? 'ON' : 'OFF'}}</view></view>
+  </view>
+
+  <!-- 雷达水平盘 -->
+  <view class="hud-stage lv-stage">
+    <view class="hud-cross-l"></view>
+    <view class="hud-cross-r"></view>
+
+    <!-- 主盘底面 -->
+    <view class="lv-dial"></view>
+    <!-- 外圈装甲环 + 断续环 -->
+    <view class="lv-ring lv-ring-out"></view>
+    <view class="lv-ring lv-ring-dash"></view>
+    <!-- 同心倾角圈 -->
+    <view
+      class="lv-ring"
+      wx:for="{{rings}}"
+      wx:key="deg"
+      style="width:{{item.r*2}}rpx;height:{{item.r*2}}rpx;margin-left:{{-item.r}}rpx;margin-top:{{-item.r}}rpx;border-color:{{item.bright ? 'rgba(52,211,153,0.75)' : 'rgba(34,211,238,0.26)'}}"
+    ></view>
+    <view class="lv-ring-text" wx:for="{{ringTexts}}" wx:key="key" style="transform:translate({{item.x}}rpx,{{item.y}}rpx)">{{item.deg}}°</view>
+
+    <!-- 360° 刻度：外层位移 → 中层零尺寸旋转 → 内层刻度线 -->
+    <view class="lv-tick {{item.major ? 'major' : ''}}" wx:for="{{ticks}}" wx:key="deg" style="transform:translate({{item.x}},{{item.y}})">
+      <view class="lv-tick-r" style="transform:{{item.rot}}"><view class="lv-tick-l" style="height:{{item.h}}rpx"></view></view>
+    </view>
+
+    <!-- 方位参考字 -->
+    <view class="lv-cardinal {{item.k}}" wx:for="{{cdir}}" wx:key="k" style="transform:translate({{item.x}}rpx,{{item.y}}rpx)">{{item.t}}</view>
+
+    <!-- 十字激光基准线 + 中心靶心 -->
+    <view class="lv-axis-h"></view>
+    <view class="lv-axis-v"></view>
+    <view class="lv-center"></view>
+
+    <!-- 气泡：位置由加速度实时给出 -->
+    <view class="lv-bubble {{isLevel ? 'ok' : ''}}" style="transform:translate({{bx}}rpx,{{by}}rpx)">
+      <view class="lv-bubble-glow"></view>
+      <view class="lv-bubble-core"></view>
+      <view class="lv-bubble-dot"></view>
+    </view>
+  </view>
+
+  <view class="lv-state {{isLevel ? 'ok' : ''}}">{{isLevel ? '已水平' : '调整中'}} · 偏移 {{offset}}°</view>
+
+  <!-- 三栏数值卡片 -->
+  <view class="lv-foot-badges">
+    <view class="lv-badge b-bl"><view class="lv-badge-k">TILT</view><view class="lv-badge-v">{{offset}}°</view></view>
+    <view class="lv-badge b-br"><view class="lv-badge-k">G-FORCE</view><view class="lv-badge-v">{{gForce}}</view></view>
+  </view>
+
+  <view class="lv-metrics">
+    <view class="lv-metric {{isLevel ? 'ok' : ''}}">
+      <view class="lv-metric-k">左右倾斜</view>
+      <view class="lv-metric-mid"><text class="lv-metric-v">{{tiltLR}}°</text><text class="lv-metric-a">{{arrowRoll}}</text></view>
+      <view class="lv-metric-sub">ROLL / X</view>
+      <view class="lv-track"><view class="lv-track-c"></view><view class="lv-thumb {{isLevel ? '' : 'quiet'}}" style="left:{{posRoll}}%"></view></view>
+    </view>
+
+    <view class="lv-metric {{isLevel ? 'ok' : ''}}">
+      <view class="lv-metric-k">前后倾斜</view>
+      <view class="lv-metric-mid"><text class="lv-metric-v">{{tiltFB}}°</text><text class="lv-metric-a">{{arrowPitch}}</text></view>
+      <view class="lv-metric-sub">PITCH / Y</view>
+      <view class="lv-track"><view class="lv-track-c"></view><view class="lv-thumb {{isLevel ? '' : 'quiet'}}" style="left:{{posPitch}}%"></view></view>
+    </view>
+
+    <view class="lv-metric {{isLevel ? 'ok' : ''}}">
+      <view class="lv-metric-k">偏移程度</view>
+      <view class="lv-metric-mid"><text class="lv-metric-v">{{offset}}°</text><text class="lv-metric-a">Δ</text></view>
+      <view class="lv-metric-sub">TOTAL DRIFT</view>
+      <view class="lv-track"><view class="lv-track-c"></view><view class="lv-thumb total {{isLevel ? '' : 'quiet'}}" style="left:{{posTotal}}%"></view></view>
+    </view>
+  </view>
+
+  <view class="hud-status-line">SENSOR: OK · DRIFT {{drift}}</view>
+  <button class="hud-btn" bindtap="calibrate">⌖ 重新校对</button>
+</view>

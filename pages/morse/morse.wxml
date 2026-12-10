@@ -1,40 +1,302 @@
-<view class="page morse-page">
-  <view class="section">
-    <view class="label">输入文字</view>
-    <textarea
-      class="input"
-      placeholder="例如：SOS"
-      value="{{text}}"
-      bindinput="onInput"
-      maxlength="200"
-      auto-height
-    />
-    <button class="btn" bindtap="convert">转换为莫斯码</button>
-  </view>
-
-  <view class="section">
-    <view class="label">莫斯码</view>
-    <view class="morse-box">{{morse || '尚未转换'}}</view>
-  </view>
-
-  <view class="section">
-    <view class="row">
-      <text>速度 {{wpm}} WPM</text>
+<view class="morse-page" style="padding-top:{{statusBarH}}px">
+  <!-- 顶栏 -->
+  <view class="nav-header">
+    <view class="btn-home" bindtap="goHome">主页</view>
+    <view class="header-title">
+      <view class="h1">{{pageTitle}}</view>
+      <view class="p">{{pageSub}}</view>
     </view>
-    <slider min="5" max="20" step="1" value="{{wpm}}" bindchange="onWpm" show-value activeColor="#a78bfa" />
+    <view class="capsule-btn"><text>•••</text><text class="sep">|</text><text>◎</text></view>
+  </view>
 
-    <view class="row">
-      <text>用震动输出（关闭则屏幕闪烁）</text>
-      <switch checked="{{vibrate}}" bindchange="onMode" color="#a78bfa" />
+  <!-- ========== 转换 ========== -->
+  <block wx:if="{{tab === 'convert'}}">
+    <view class="hud-box status-banner">
+      <view>摩斯电码・编解码终端 // 文字 ⇄ 电码 ⇄ 蜂鸣 ⇄ 闪光灯 ⇄ WAV</view>
+      <view class="sub">STATUS: {{playing || flashing || torching ? 'TRANSMITTING' : 'READY'}} // ENCRYPTION: OFF</view>
     </view>
 
-    <button class="btn primary" bindtap="play" disabled="{{playing || !morse}}">
-      {{playing ? '发送中…' : '发送'}}
-    </button>
-    <button class="btn" bindtap="stop" disabled="{{!playing}}">停止</button>
+    <view class="mode-switch">
+      <view class="mode-btn {{convertMode === 't2m' ? 'active' : ''}}" bindtap="setMode" data-mode="t2m">文字 ➔ 电码</view>
+      <view class="mode-btn {{convertMode === 'm2t' ? 'active' : ''}}" bindtap="setMode" data-mode="m2t">电码 ➔ 文字</view>
+    </view>
+
+    <view class="hud-box">
+      <view class="input-label">
+        <text wx:if="{{convertMode === 't2m'}}">请输入文字 // INPUT TEXT</text>
+        <text wx:else>输入电码 // MORSE INPUT</text>
+        <text class="link" bindtap="clearIO">清除</text>
+      </view>
+      <textarea wx:if="{{convertMode === 't2m'}}" class="morse-textarea" placeholder="HELLO" value="{{text}}" bindinput="onTextInput" maxlength="200" />
+      <textarea wx:else class="morse-textarea" placeholder="· · − · · / − − −" value="{{code}}" bindinput="onCodeInput" maxlength="500" />
+    </view>
+
+    <view class="hud-box">
+      <view class="input-label">
+        <text wx:if="{{convertMode === 't2m'}}">映射电码 // MORSE CODE</text>
+        <text wx:else>解码结果 // DECODED</text>
+        <text class="link" bindtap="copyResult">复制</text>
+      </view>
+      <view wx:if="{{convertMode === 't2m'}}" class="char-cards">
+        <view class="char-card" wx:for="{{cards}}" wx:key="idx">
+          <view class="letter">{{item.c}}</view>
+          <view class="code">{{item.m}}</view>
+        </view>
+        <view wx:if="{{!cards.length}}" class="status-banner">— 等待输入 —</view>
+      </view>
+      <view wx:else class="code-result">{{result}}</view>
+    </view>
+
+    <view class="hud-box">
+      <view class="slider-group">
+        <view class="slider-header"><text>码速 WPM:</text><text class="val">{{wpm}} WPM</text></view>
+        <slider min="5" max="40" value="{{wpm}}" activeColor="#00f59b" block-color="#00f59b" block-size="18" bindchanging="onWpm" bindchange="onWpm" />
+      </view>
+      <view class="slider-group">
+        <view class="slider-header"><text>音调 PITCH:</text><text class="val">{{pitch}} Hz</text></view>
+        <slider min="400" max="1000" value="{{pitch}}" activeColor="#00f59b" block-color="#00f59b" block-size="18" bindchanging="onPitch" bindchange="onPitch" />
+      </view>
+    </view>
+
+    <!-- 文字 ➔ 电码：四种输出通道 -->
+    <block wx:if="{{convertMode === 't2m'}}">
+      <view class="action-row">
+        <view class="action-btn {{playing ? 'running' : ''}}" bindtap="playAudio">
+          ▶ 播放蜂鸣
+          <text class="s">// AUDIO</text>
+        </view>
+        <view class="action-btn secondary {{flashing ? 'running' : ''}}" bindtap="screenFlashMorse">
+          💡 屏幕闪光
+          <text class="s">// SCREEN</text>
+        </view>
+      </view>
+      <view class="action-row">
+        <view class="action-btn torch {{torching ? 'running' : ''}}" bindtap="torchMorse">
+          🔦 战术闪光
+          <text class="s">// 闪光灯</text>
+        </view>
+        <view class="action-btn share" bindtap="shareBeep">
+          ↗ 转发蜂鸣
+          <text class="s">// WAV</text>
+        </view>
+      </view>
+      <view class="hud-box hint-box">
+        <view class="hint-line">🔦 战术闪光：驱动手机后置闪光灯发码（需相机权限）</view>
+        <view class="hint-line">↗ 转发蜂鸣：文字转摩斯 WAV，转发到微信会话</view>
+      </view>
+    </block>
+
+    <!-- 电码 ➔ 文字：文件分析 -->
+    <block wx:else>
+      <view class="action-row">
+        <view class="action-btn {{playing ? 'running' : ''}}" bindtap="playAudio">
+          ▶ 播放蜂鸣
+          <text class="s">// AUDIO</text>
+        </view>
+        <view class="action-btn file {{analyzing ? 'running' : ''}}" bindtap="analyzeWavFile">
+          📁 文件分析
+          <text class="s">// FILE</text>
+        </view>
+      </view>
+      <view class="hud-box analysis-box" wx:if="{{analysis}}">
+        <view class="input-label"><text>文件分析结果 // ANALYSIS</text></view>
+        <block wx:if="{{analysis.ok}}">
+          <view class="an-text">{{analysis.text || '（空）'}}</view>
+          <view class="an-code">{{analysis.code}}</view>
+          <view class="an-sub">来源: {{analysis.name}}</view>
+        </block>
+        <view wx:else class="an-err">{{analysis.msg}}</view>
+      </view>
+      <view class="hud-box hint-box">
+        <view class="hint-line">📁 文件分析：选择由「转发蜂鸣」生成的 WAV，自动解码为文字</view>
+      </view>
+    </block>
+
+    <view class="hud-box">
+      <view class="input-label"><text>快捷输入 // QUICK PRESETS</text></view>
+      <view class="presets">
+        <view class="preset-tag" wx:for="{{quick}}" wx:key="*this" bindtap="quickFill" data-v="{{item}}">{{item}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 隐藏相机：torch 常亮驱动硬件闪光灯，仅在 torching 时挂载 -->
+  <camera
+    wx:if="{{torching}}"
+    class="torch-camera"
+    device-position="back"
+    flash="{{torchOn ? 'torch' : 'off'}}"
+    bindinitdone="onTorchReady"
+    binderror="onTorchError"
+  ></camera>
+
+  <!-- ========== 学习 ========== -->
+  <block wx:if="{{tab === 'learn'}}">
+    <view class="hud-box glow status-banner engine-banner">
+      <view class="radar-ico">((●))</view>
+      <view>
+        <view class="t">{{pitch}} Hz 教学音频引擎已就绪</view>
+        <view class="sub">// AUDIO ENGINE: ONLINE</view>
+      </view>
+    </view>
+
+    <view class="dict-tabs">
+      <view class="mode-btn {{cat === item.key ? 'active' : ''}}" wx:for="{{cats}}" wx:key="key" bindtap="switchCat" data-key="{{item.key}}">{{item.label}}</view>
+    </view>
+
+    <view class="hud-box">
+      <view class="tap-result">{{tapChar || '点击下方字符试听'}}</view>
+      <view class="dict-grid">
+        <view class="dict-item {{tapChar === item.pretty ? 'active' : ''}}" wx:for="{{chars}}" wx:key="c" bindtap="tapChar" data-c="{{item.c}}" data-m="{{item.m}}" data-p="{{item.pretty}}">
+          <view class="char">{{item.c}}</view>
+          <view class="morse">{{item.pretty}}</view>
+          <view class="icon">🔊 ıll</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- ========== 树形 ========== -->
+  <block wx:if="{{tab === 'tree'}}">
+    <view class="tree-topbar">
+      <view class="tag">◎ MORSE // 摩斯通 • 码树</view>
+      <view class="desc">短按 = 点 ( • ) • 长按 = 划 ( — ) • 沿树逐级点亮</view>
+      <view class="meta">● MORSE CODE BINARY DECODING TREE • SIGNAL LINK: ACTIVE</view>
+    </view>
+
+    <view class="tree-canvas">
+      <view class="corner tl"></view><view class="corner tr"></view>
+      <view class="corner bl"></view><view class="corner br"></view>
+      <view class="tree-canvas-title">MORSE CODE // CODE TREE</view>
+      <!-- 连线：扁平线段数组，单层循环；点亮时变荧光绿 -->
+      <view
+        class="tree-edge {{item.vertical ? 'v' : 'h'}} {{item.on ? 'on' : ''}}"
+        wx:for="{{treeSegs}}"
+        wx:key="index"
+        style="{{item.style}}"
+      ></view>
+      <!-- 节点 -->
+      <view
+        class="tnode {{item.shape === 'rect' ? 'rect' : ''}} {{item.state}}"
+        wx:for="{{treeNodes}}"
+        wx:key="code"
+        style="left:{{item.x}}%; top:{{item.y}}%"
+        bindtap="tapTreeNode"
+        data-code="{{item.code}}"
+      >{{item.c}}</view>
+      <view class="decoded-display">
+        <view class="big">{{treeResult || '—'}}</view>
+        <view class="sub">DECODED: {{treePretty || 'READY'}}</view>
+      </view>
+    </view>
+
+    <view class="path-box">
+      <view class="p-main">路径: <text class="hl">{{treePathText}}</text></view>
+      <view class="p-sub">SIGNAL BUFFER // OUTPUT CHAR: [ {{treeResult || '? '}} ]</view>
+    </view>
+
+    <view class="transmit-area">
+      <view class="radar-btn {{keyPressed ? 'pressed' : ''}}" bindtouchstart="onKeyStart" bindtouchend="onKeyEnd">
+        <view class="cross">✛</view>
+      </view>
+      <view class="transmit-hint">
+        <view class="title">轻触发送</view>
+        <view class="sub">// TRANSMIT KEY • — (短按点 / 长按划)</view>
+      </view>
+    </view>
+
+    <view class="tree-controls">
+      <view class="ctrl-btn" bindtap="treeBack">[ ↩ ] 回退</view>
+      <view class="ctrl-btn" bindtap="treeClear">[ ✖ ] 清除</view>
+      <view class="ctrl-btn" bindtap="switchTab" data-key="practice">[ ◎ ] 练习</view>
+    </view>
+  </block>
+
+  <!-- ========== 练习 ========== -->
+  <block wx:if="{{tab === 'practice'}}">
+    <view class="hud-box status-banner">
+      <view>正确率: <text>{{accuracy}}%</text> • 连击 x{{streak}} • {{wpm}} WPM / {{pitch}} Hz</view>
+      <view class="sub">// LEVEL: INTERMEDIATE</view>
+    </view>
+
+    <view class="mode-switch">
+      <view class="mode-btn {{quizMode === 'decode' ? 'active' : ''}}" bindtap="setQuizMode" data-mode="decode">🔊 听音译码 // DECODE</view>
+      <view class="mode-btn {{quizMode === 'transmit' ? 'active' : ''}}" bindtap="setQuizMode" data-mode="transmit">◎ 电键发报 // TRANSMIT</view>
+    </view>
+
+    <!-- 听音译码 -->
+    <block wx:if="{{quizMode === 'decode'}}">
+      <view class="waveform-box">
+        <view class="wave-bars">
+          <view class="wave-bar {{item.on ? 'on' : ''}}" wx:for="{{waveBars}}" wx:key="index" style="height:{{item.h}}%"></view>
+        </view>
+        <view class="wave-label">SIGNAL ANALYZER // FREQ: {{pitch}}Hz</view>
+      </view>
+
+      <view class="hud-box question-box">
+        <view class="q-label">QUESTION: [播放中] 译码以下信号:</view>
+        <view class="question-code">{{quizPretty}}</view>
+        <view class="q-hint">{{quizFeedback || '请选择对应的字母'}}</view>
+        <view class="practice-options">
+          <view class="dict-item" wx:for="{{quizOptions}}" wx:key="*this" bindtap="checkQuiz" data-c="{{item}}">
+            <view class="char">{{item}}</view>
+          </view>
+        </view>
+        <view class="quiz-feedback {{quizBad ? 'bad' : ''}}">{{quizFeedback}}</view>
+      </view>
+
+      <view class="tree-controls">
+        <view class="ctrl-btn" bindtap="replayQuiz">💡 重播音频</view>
+        <view class="ctrl-btn" bindtap="newQuiz">⏭ 下一题</view>
+        <view class="ctrl-btn" bindtap="switchTab" data-key="tree">🌲 查看码树</view>
+      </view>
+    </block>
+
+    <!-- 电键发报 -->
+    <block wx:if="{{quizMode === 'transmit'}}">
+      <view class="hud-box tx-panel">
+        <view class="input-label"><text>发报任务 // TARGET WORD</text></view>
+        <view class="tx-word">{{txWord || '—'}}</view>
+        <view class="tx-sub">请用摩斯电键输入该单词的电码（短按=点 •，长按=划 —）</view>
+      </view>
+
+      <view class="hud-box tx-panel">
+        <view class="input-label"><text>已译码 // DECODED</text><text class="link" bindtap="txClear">清除</text></view>
+        <view class="tx-decoded">{{txDecoded || '—'}}</view>
+        <view class="tx-buffer">当前字母: {{txBufferPretty || '—'}}</view>
+        <view class="quiz-feedback {{txBad ? 'bad' : ''}}">{{txResult}}</view>
+      </view>
+
+      <view class="transmit-area">
+        <view class="radar-btn {{txPressed ? 'pressed' : ''}}" bindtouchstart="txKeyStart" bindtouchend="txKeyEnd">
+          <view class="cross">✛</view>
+        </view>
+        <view class="transmit-hint">
+          <view class="title">电键发报</view>
+          <view class="sub">// 短按点 • / 长按划 —</view>
+        </view>
+      </view>
+
+      <view class="tree-controls">
+        <view class="ctrl-btn" bindtap="txBackspace">[ ↩ ] 回退</view>
+        <view class="ctrl-btn" bindtap="txCommitLetter">[ ␣ ] 字母</view>
+        <view class="ctrl-btn" bindtap="txSubmit">[ ✓ ] 发报</view>
+      </view>
+      <view class="tree-controls">
+        <view class="ctrl-btn" bindtap="newTxWord">⏭ 换一个单词</view>
+      </view>
+    </block>
+  </block>
+
+  <!-- 全屏光闪遮罩 -->
+  <view wx:if="{{flashing}}" class="flash-mask" style="background:{{flashOn ? '#ffffff' : '#020608'}}"></view>
+
+  <!-- 底部导航 -->
+  <view class="tab-bar">
+    <view class="tab-item {{tab === item.key ? 'active' : ''}}" wx:for="{{tabs}}" wx:key="key" bindtap="switchTab" data-key="{{item.key}}">
+      <view class="tab-icon">{{item.icon}}</view>
+      <view>{{item.label}}</view>
+      <view class="tab-sub" wx:if="{{tab === item.key}}">ACTIVE</view>
+    </view>
   </view>
-
-  <view class="tip">语音识别将在二期接入，当前可用文本输入转莫斯码。</view>
-
-  <view wx:if="{{overlay}}" class="overlay {{on ? 'on' : ''}}" bindtap="stop"></view>
 </view>

@@ -1,0 +1,134 @@
+<view class="light-page {{theme === 'light' ? 'theme-light' : ''}}">
+  <!-- 双层光层：支持「双色告警」上下分区 -->
+  <view class="overlay-top {{softLayers ? 'soft' : ''}}" style="background:{{layerTop}};opacity:{{overlayOpacity}}"></view>
+  <view class="overlay-bottom {{softLayers ? 'soft' : ''}}" style="background:{{layerBottom}};opacity:{{overlayOpacity}}"></view>
+  <!-- 触控层：点屏幕唤起/收起面板 -->
+  <view class="tap-layer" bindtap="togglePanel"></view>
+
+  <!-- 顶部：唯一返回 + 三档灯光 -->
+  <view class="topbar-fixed">
+    <view class="home-btn" catchtap="goHome">首页</view>
+    <view class="seg tabs">
+      <view
+        class="seg-item {{tab === item.key ? 'active' : ''}}"
+        wx:for="{{tabs}}"
+        wx:key="key"
+        bindtap="switchTab"
+        data-key="{{item.key}}"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <view class="panel {{showPanel ? '' : 'hidden'}}" catchtap="keepPanel">
+    <!-- 闪烁灯 -->
+    <block wx:if="{{tab === 'blink'}}">
+      <view class="panel-title">警示频闪频率</view>
+      <slider min="1" max="8" step="1" value="{{freq}}" bindchanging="onFreq" bindchange="onFreq" activeColor="{{blinkColor}}" block-color="#ffffff" />
+      <view class="range-label"><text>慢速安全</text><text>强警示</text></view>
+      <view class="block-title">主题色</view>
+      <view class="swatch-grid">
+        <view
+          class="swatch {{blinkColor === item.value ? 'sel' : ''}}"
+          wx:for="{{palette}}"
+          wx:key="value"
+          data-target="blink"
+          data-color="{{item.value}}"
+          bindtap="pickThemeColor"
+        >
+          <view class="dot" style="background:{{item.value}}"></view>
+          <text class="cname">{{item.name}}</text>
+        </view>
+      </view>
+      <view class="warn">高频闪烁请谨慎使用</view>
+    </block>
+
+    <!-- 警示灯（含 SOS） -->
+    <block wx:if="{{tab === 'alarm'}}">
+      <view class="panel-title">警示模式</view>
+      <view class="seg mode-seg">
+        <view class="seg-item {{alarmMode === 'sos' ? 'active' : ''}}" bindtap="setAlarmMode" data-mode="sos">SOS 求救</view>
+        <view class="seg-item {{alarmMode === 'police' ? 'active' : ''}}" bindtap="setAlarmMode" data-mode="police">红蓝警示</view>
+      </view>
+
+      <!-- SOS：主题色 -->
+      <block wx:if="{{alarmMode === 'sos'}}">
+        <view class="block-title">主题色</view>
+        <view class="swatch-grid">
+          <view
+            class="swatch {{sosColor === item.value ? 'sel' : ''}}"
+            wx:for="{{palette}}"
+            wx:key="value"
+            data-target="sos"
+            data-color="{{item.value}}"
+            bindtap="pickThemeColor"
+          >
+            <view class="dot" style="background:{{item.value}}"></view>
+            <text class="cname">{{item.name}}</text>
+          </view>
+        </view>
+        <view class="warn">SOS 强光闪烁 · 光敏人群请勿使用</view>
+      </block>
+
+      <!-- 红蓝警示 -->
+      <block wx:else>
+        <view class="slider-label"><text>闪烁频率</text><text class="val">{{alarmFreq}}</text></view>
+        <slider min="1" max="100" value="{{alarmFreq}}" bindchanging="onAlarmFreq" bindchange="onAlarmFreq" activeColor="#ef4444" block-color="#ffffff" />
+
+        <view class="vib-row">
+          <view class="vib-txt">
+            <text class="vib-label">双色告警</text>
+            <text class="vib-sub">开启：上半红/下半黑 与 上半黑/下半蓝 交替；关闭：整屏红蓝切换</text>
+          </view>
+          <switch checked="{{dualAlarm}}" bindchange="onDualAlarm" color="#ef4444" />
+        </view>
+        <view class="warn">红蓝强闪 · 光敏人群请勿使用</view>
+      </block>
+    </block>
+
+    <!-- 蹦迪灯 -->
+    <block wx:if="{{tab === 'disco'}}">
+      <view class="panel-title">主色</view>
+      <view class="swatch-grid">
+        <view
+          class="swatch {{discoColor === item.value ? 'sel' : ''}}"
+          wx:for="{{palette}}"
+          wx:key="value"
+          data-target="disco"
+          data-color="{{item.value}}"
+          bindtap="pickThemeColor"
+        >
+          <view class="dot" style="background:{{item.value}}"></view>
+          <text class="cname">{{item.name}}</text>
+        </view>
+      </view>
+      <view class="slider-label"><text>滚动速度</text><text class="val">{{speed}}</text></view>
+      <slider min="1" max="100" value="{{speed}}" bindchanging="onSpeed" bindchange="onSpeed" activeColor="#22d3ee" />
+    </block>
+
+    <!-- 亮度：所有功能项通用 -->
+    <view class="slider-label"><text>亮度</text><text class="val">{{brightness}}%</text></view>
+    <slider
+      min="10"
+      max="100"
+      step="1"
+      value="{{brightness}}"
+      bindchanging="onBrightness"
+      bindchange="onBrightness"
+      activeColor="{{themeColor}}"
+      block-color="#ffffff"
+    />
+
+    <view class="vib-row">
+      <text>震动反馈</text>
+      <switch checked="{{vibrate}}" bindchange="onVibrate" color="#22d3ee" />
+    </view>
+    <view class="panel-hint">点击空白处隐藏菜单</view>
+  </view>
+
+  <view class="bottom-fixed">
+    <button class="action-btn {{running ? 'l-btn-danger' : 'l-btn-primary'}}" bindtap="toggle">
+      {{running ? '停止' : '开始'}}
+    </button>
+    <view class="tap-hint">{{showPanel ? '点击空白处收起设置' : '点击屏幕可调参数'}}</view>
+  </view>
+</view>

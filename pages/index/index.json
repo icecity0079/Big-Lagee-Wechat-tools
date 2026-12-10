@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "日常工具箱"
+  "navigationBarTitleText": "",
+  "navigationBarBackgroundColor": "#0b1020",
+  "navigationBarTextStyle": "white",
+  "enablePullDownRefresh": false
 }

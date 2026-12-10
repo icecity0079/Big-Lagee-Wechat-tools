@@ -1,23 +1,33 @@
-<view class="page index-page">
-  <view class="hero">
-    <view class="hero-title">日常工具箱</view>
-    <view class="hero-sub">手电筒 · 闪光 · 莫斯码 · 指南针</view>
+<view class="page index-page {{theme === 'light' ? 'theme-light' : ''}}">
+  <!-- 顶部：仅三态胶囊，无品牌字样 -->
+  <view class="theme-bar">
+    <view class="seg theme-seg">
+      <view
+        class="seg-item {{themeMode === item.key ? 'active' : ''}}"
+        wx:for="{{modes}}"
+        wx:key="key"
+        bindtap="selectTheme"
+        data-key="{{item.key}}"
+      >{{item.label}}</view>
+    </view>
   </view>
 
   <view class="grid">
     <view
       class="item"
       wx:for="{{tools}}"
-      wx:key="url"
+      wx:key="name"
       hover-class="item-hover"
       bindtap="go"
       data-url="{{item.url}}"
     >
-      <view class="icon" style="background:{{item.color}}">{{item.icon}}</view>
+      <view class="thumb" style="background:linear-gradient(135deg,{{item.from}},{{item.to}})">
+        <view class="icon-box">{{item.icon}}</view>
+      </view>
       <text class="name">{{item.name}}</text>
       <text class="desc">{{item.desc}}</text>
     </view>
   </view>
 
-  <view class="tip">提示：闪烁灯与警示灯含高频光，使用时请注意用眼安全。</view>
+  <view class="tip">闪烁类工具含高频光，光敏性癫痫人群请勿使用。</view>
 </view>

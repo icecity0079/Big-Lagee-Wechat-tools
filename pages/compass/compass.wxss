@@ -1,90 +1,128 @@
-.compass-page {
+/* 指南针：赛博 HUD 风格，通用样式在 app.wxss 的 .hud-* 里 */
+.hud-status .hud-line1 { color: #7dd3fc; }
+/* 度数数字压一档，让方位字保持主角 */
+.hud-degree { color: #6b93a8; font-size: 20rpx; }
+
+/* ============ 罗盘舞台 ============ */
+.cmp-stage {
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
-
-.wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* 绝对定位元素统一绑到「有宽高的静态锚点层」上，避免直接落在 flex 容器里 */
+.cmp-layer {
+  position: absolute; left: 0; top: 0;
+  width: 600rpx; height: 600rpx;
 }
+.cmp-stage .hud-rotor { width: 100%; height: 100%; top: 0; left: 0; }
 
-.rose {
-  position: relative;
-  width: 520rpx;
-  height: 520rpx;
+/* 静态装甲环：外环细实线 + 断续环 + 内环 */
+.cmp-ring-out {
+  position: absolute; left: 50%; top: 50%;
+  width: 576rpx; height: 576rpx; margin: -288rpx 0 0 -288rpx;
   border-radius: 50%;
-  border: 2rpx solid #374151;
-  background: radial-gradient(circle, #1f2937 0%, #111827 70%);
+  border: 2rpx solid rgba(34, 211, 238, 0.22);
+  box-sizing: border-box;
 }
-
-.tick {
-  position: absolute;
-  font-size: 28rpx;
-  color: #9ca3af;
-}
-
-.north { top: 16rpx; left: 50%; transform: translateX(-50%); color: #f87171; }
-.south { bottom: 16rpx; left: 50%; transform: translateX(-50%); }
-.east { right: 20rpx; top: 50%; transform: translateY(-50%); }
-.west { left: 20rpx; top: 50%; transform: translateY(-50%); }
-
-.needle {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 12rpx;
-  height: 380rpx;
-  margin-left: -6rpx;
-  margin-top: -190rpx;
-}
-
-.needle-north,
-.needle-south {
-  position: absolute;
-  left: 0;
-  width: 12rpx;
-  height: 190rpx;
-  border-radius: 6rpx;
-}
-
-.needle-north {
-  top: 0;
-  background: #f87171;
-}
-
-.needle-south {
-  bottom: 0;
-  background: #60a5fa;
-}
-
-.center {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 28rpx;
-  height: 28rpx;
-  margin-left: -14rpx;
-  margin-top: -14rpx;
+.cmp-ring-dash {
+  position: absolute; left: 50%; top: 50%;
+  width: 544rpx; height: 544rpx; margin: -272rpx 0 0 -272rpx;
   border-radius: 50%;
-  background: #e5e7eb;
+  border: 2rpx dashed rgba(34, 211, 238, 0.45);
+  box-sizing: border-box;
+}
+.cmp-ring-in {
+  position: absolute; left: 50%; top: 50%;
+  width: 408rpx; height: 408rpx; margin: -204rpx 0 0 -204rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(34, 211, 238, 0.3);
+  background: radial-gradient(circle, rgba(10, 32, 50, 0.92) 0%, rgba(6, 17, 30, 0.94) 72%, rgba(4, 12, 22, 0.5) 100%);
+  box-sizing: border-box;
 }
 
-.degree {
-  margin-top: 48rpx;
-  font-size: 64rpx;
-  font-weight: 700;
-  color: #f9fafb;
+/* 刻度：外层负责位移把线送到环上位置，内层只做旋转，两层各管一件事 */
+/* 表盘层铺满舞台，刻度仍在 left/top:50% 处自然居中，不需要负外边距 */
+.cmp-dial { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.cmp-tick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+/* 零尺寸旋转层：transform-origin 落在这一个点上，绕圆心外侧自转 */
+.cmp-tick-r { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.cmp-tick-l {
+  position: absolute; left: -1rpx; bottom: 0;
+  width: 2rpx; height: 12rpx;
+  background: rgba(125, 211, 252, 0.62);
+}
+.cmp-tick.mid .cmp-tick-l { background: rgba(125, 211, 252, 0.85); }
+.cmp-tick.major .cmp-tick-l {
+  left: -2rpx;
+  width: 4rpx;
+  background: #38bdf8;
+  box-shadow: 0 0 8rpx rgba(56, 189, 248, 0.55);
 }
 
-.direction {
-  margin-top: 8rpx;
-  font-size: 30rpx;
-  color: #60a5fa;
+/* 双色磁针：从中心向两端伸出 */
+.hud-needle-n, .hud-needle-s {
+  position: absolute; left: -10rpx; width: 20rpx;
+  height: 200rpx;
+  clip-path: polygon(50% 0, 100% 100%, 50% 86%, 0 100%);
+}
+.hud-needle-n { bottom: 0; background: linear-gradient(to top, #be123c, #f43f5e 55%, #ff8fa3); }
+.hud-needle-s { top: 0; transform: rotate(180deg); background: linear-gradient(to top, #94a3b8, #f8fafc 55%, #ffffff); }
+
+/* 顶部基准三角 */
+.cmp-marker {
+  position: absolute; left: 50%; top: 0;
+  width: 0; height: 0; margin-left: -16rpx;
+  border-left: 16rpx solid transparent;
+  border-right: 16rpx solid transparent;
+  border-top: 26rpx solid #22d3ee;
+  filter: drop-shadow(0 0 10rpx #22d3ee);
+  z-index: 15;
 }
 
-.error {
-  color: #fca5a5;
-  font-size: 30rpx;
+/* 浮空战术徽章 */
+.cmp-badge {
+  position: absolute; z-index: 12;
+  width: 118rpx; height: 118rpx; border-radius: 50%;
+  background: rgba(8, 20, 34, 0.9);
+  border: 2rpx solid rgba(34, 211, 238, 0.4);
+  box-shadow: 0 0 22rpx rgba(34, 211, 238, 0.16);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center;
-  line-height: 1.6;
+}
+.cmp-badge.on { border-color: #34d399; box-shadow: 0 0 22rpx rgba(52, 211, 153, 0.34); }
+.cmp-badge.b-tr { right: -18rpx; top: 14rpx; }
+.cmp-badge.b-bl { left: -16rpx; bottom: 8rpx; }
+.cmp-badge-k {
+  font-size: 15rpx; line-height: 1.25; color: #7aa2b8;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.5rpx;
+  padding: 0 8rpx;
+}
+.cmp-badge-v {
+  margin-top: 4rpx; font-size: 24rpx; font-weight: 700; color: #22d3ee;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.cmp-badge.on .cmp-badge-v { color: #34d399; }
+
+/* ============ 版面节奏 ============
+   内容区（遥测卡 / 精度条 / 盘面 / 提示 / 按钮）在占位之后整体下移，
+   同时把剩余空白按比例放大到各块间距里，让首屏被撑开而不是底部堆一大片空 */
+.cmp-stage { margin-top: 4rpx; }
+.cmp-hint { margin-top: 30rpx; }
+.cmp-hint-main { font-size: 24rpx; color: #9fb8c8; }
+.cmp-hint-sub { margin-top: 8rpx; font-size: 21rpx; color: #6f8ea1; }
+.hud-status-line { margin-top: 14rpx; }
+
+/* 小屏：盘面缩小、提示并成一行，整页仍然一屏放得下 */
+@media (max-height: 720px) {
+  .cmp-stage { transform: scale(0.8); margin-top: 0; }
+  .cmp-hint {
+    margin-top: 12rpx;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14rpx;
+  }
+  .cmp-hint-main { font-size: 22rpx; }
+  .cmp-hint-sub { margin-top: 0; font-size: 20rpx; opacity: 0.7; }
 }

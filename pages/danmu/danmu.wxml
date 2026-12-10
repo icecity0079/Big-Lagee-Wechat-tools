@@ -1,0 +1,92 @@
+<view class="danmu-page {{theme === 'light' ? 'theme-light' : ''}}">
+  <!-- 全屏滚动 -->
+  <view class="stage {{landscape ? 'landscape' : ''}}" wx:if="{{running}}" bindtap="toggleTools">
+    <view class="marquee" style="color:{{color}};font-size:{{fontSizePx}}px">
+      <view class="track {{paused ? 'paused' : ''}}" style="animation-duration:{{duration}}s">{{liveText}}　{{liveText}}　{{liveText}}　</view>
+    </view>
+    <view class="stage-tools" wx:if="{{showTools}}" catchtap="keepTools">
+      <view class="tool-btn" catchtap="togglePause">{{paused ? '继续' : '暂停'}}</view>
+      <view class="tool-btn" catchtap="toggleLandscape">{{landscape ? '竖屏' : '横屏'}}</view>
+      <view class="tool-btn danger" catchtap="stop">停止</view>
+    </view>
+  </view>
+
+  <block wx:if="{{!running}}">
+    <view class="topbar">
+      <view class="capsule" bindtap="goHome">首页</view>
+      <view class="capsule">弹幕设置</view>
+    </view>
+
+    <view class="danmu-grid">
+      <view class="card card-input">
+        <view class="card-title">输入文字<text class="card-sub">支持日期 / 时间变量</text></view>
+        <textarea class="input-box" placeholder="输入要滚动的文字" value="{{text}}" bindinput="onText" maxlength="100" />
+        <view class="counter-row">
+          <view class="clear-btn" catchtap="clearText">✕ 清空</view>
+          <view class="counter">{{text.length}} / 100</view>
+        </view>
+
+        <!-- 变量关键字：点一下追加到文案末尾 -->
+        <!-- 关键字是 data 里的带空格字符串（{{ date }}），直接插值即可，不在模板里手写花括号 -->
+        <view class="var-row">
+          <view class="var-chip" bindtap="insertKey" data-key="{{keyDate}}">
+            <text class="var-key">{{keyDate}}</text>
+            <text class="var-demo">{{sampleDate}}</text>
+          </view>
+          <view class="var-chip" bindtap="insertKey" data-key="{{keyWeek}}">
+            <text class="var-key">{{keyWeek}}</text>
+            <text class="var-demo">{{sampleWeek}}</text>
+          </view>
+          <view class="var-chip" bindtap="insertKey" data-key="{{keyTime}}">
+            <text class="var-key">{{keyTime}}</text>
+            <text class="var-demo">{{sampleTime}}</text>
+          </view>
+        </view>
+        <view class="var-live">滚动预览：{{previewText}}</view>
+
+      </view>
+      <view class="card">
+        <view class="card-title">选择颜色<text class="card-sub">通用灯光主题色</text></view>
+        <view class="swatch-grid">
+          <view
+            class="swatch {{color === item.value ? 'sel' : ''}}"
+            wx:for="{{palette}}"
+            wx:key="value"
+            data-color="{{item.value}}"
+            bindtap="pickThemeColor"
+          >
+            <view class="dot" style="background:{{item.value}}"></view>
+            <text class="cname">{{item.name}}</text>
+          </view>
+        </view>
+
+      </view>
+      <view class="card">
+        <view class="card-title">字号<text class="card-sub">按屏幕高度百分比</text></view>
+        <view class="quick-row font-row">
+          <view
+            class="chip {{fontRatio === item ? 'active' : ''}}"
+            wx:for="{{ratios}}"
+            wx:key="*this"
+            bindtap="pickFontSize"
+            data-ratio="{{item}}"
+          >{{item}}%</view>
+          <view class="chip-value">≈ {{fontSizePx}}px</view>
+        </view>
+
+      </view>
+      <view class="card card-last">
+        <view class="slider-label"><text>滚动速度</text><text class="val">{{speed}}</text></view>
+        <slider min="1" max="100" value="{{speed}}" bindchanging="onSpeed" bindchange="onSpeed" activeColor="#06B6D4" />
+
+        <view class="card-title dir-title">显示方向<text class="card-sub">默认横屏，可切竖屏</text></view>
+        <view class="quick-row">
+          <view class="chip {{landscape ? 'active' : ''}}" data-v="landscape" bindtap="pickOrientation">横屏显示（默认）</view>
+          <view class="chip {{!landscape ? 'active' : ''}}" data-v="portrait" bindtap="pickOrientation">竖屏</view>
+        </view>
+
+        <button class="btn btn-primary start-btn" bindtap="start">开始滚动</button>
+      </view>
+    </view>
+  </block>
+</view>

@@ -1,16 +1,36 @@
+const app = getApp()
+
 Page({
   data: {
+    theme: 'dark',
+    themeMode: 'auto',
+    modes: [
+      { key: 'light', label: '浅色' },
+      { key: 'dark', label: '深色' },
+      { key: 'auto', label: '跟随' }
+    ],
     tools: [
-      { name: '手电筒', icon: '光', color: '#fbbf24', desc: '真实闪光 / 屏幕光', url: '/pages/flashlight/flashlight' },
-      { name: '闪烁灯', icon: '闪', color: '#f472b6', desc: '可控频率闪烁', url: '/pages/blink/blink' },
-      { name: '莫斯码', icon: '码', color: '#a78bfa', desc: '文本转闪光/震动', url: '/pages/morse/morse' },
-      { name: '指南针', icon: '南', color: '#60a5fa', desc: '实时方位读数', url: '/pages/compass/compass' },
-      { name: '警示灯', icon: '警', color: '#f87171', desc: '红蓝闪烁 + 震动', url: '/pages/alarm/alarm' },
-      { name: '全屏时钟', icon: '钟', color: '#34d399', desc: '沉浸式大屏时间', url: '/pages/clock/clock' },
-      { name: '语音莫斯', icon: '语', color: '#22d3ee', desc: '语音识别二期', url: '/pages/morse/morse?voice=1' }
+      { name: '手电筒', icon: '光', desc: '闪光灯照明', from: '#22d3ee', to: '#3b82f6', url: '/pages/flashlight/flashlight' },
+      { name: '屏幕光', icon: '亮', desc: '全屏常亮·可换色', from: '#fbbf24', to: '#f97316', url: '/pages/screenlight/screenlight' },
+      { name: '光线工具', icon: '闪', desc: '闪烁·SOS·蹦迪·警示', from: '#fb7185', to: '#ef4444', url: '/pages/light/light' },
+      { name: '指南针', icon: '南', desc: '方位与海拔', from: '#c084fc', to: '#818cf8', url: '/pages/compass/compass' },
+      { name: 'LED弹幕', icon: '幕', desc: '滚动字幕·可横屏', from: '#38bdf8', to: '#0ea5e9', url: '/pages/danmu/danmu' },
+      { name: '水平仪', icon: '平', desc: '坡度校准', from: '#34d399', to: '#10b981', url: '/pages/level/level' },
+      { name: '全屏时钟', icon: '钟', desc: '农历节气·可横屏', from: '#64748b', to: '#1e293b', url: '/pages/clock/clock' },
+      { name: '摩斯码', icon: '码', desc: '文字·电码·闪光', from: '#2dd4bf', to: '#0d9488', url: '/pages/morse/morse' }
     ]
   },
-  go(e) {
-    wx.navigateTo({ url: e.currentTarget.dataset.url })
-  }
+
+  onShow() {
+    this.setData({ theme: app.getTheme(), themeMode: app.globalData.themeMode })
+  },
+
+  // 三态胶囊：点击即切换，无需进入二屏
+  selectTheme(e) {
+    const mode = e.currentTarget.dataset.key
+    app.setThemeMode(mode)
+    this.setData({ themeMode: mode, theme: app.globalData.theme })
+  },
+
+  go(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }) }
 })

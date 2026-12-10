@@ -1,21 +1,141 @@
-<view class="page compass-page">
-  <view wx:if="{{error}}" class="error">{{error}}</view>
+<view class="hud-page">
+  <!-- 顶栏脱离文档流：状态行接在页面顶部，单行显示不会被按钮压住 -->
+  <view class="hud-top-fixed-spacer"></view>
+  <view class="hud-top hud-top-fixed">
+    <view class="hud-pill" bindtap="goHome">首页</view>
+    <view class="hud-title">指南针</view>
+    <view class="hud-pill hud-pill-act" bindtap="getLocation">定位</view>
+  </view>
 
-  <view wx:else class="wrap">
-    <view class="rose">
-      <view class="tick north">北</view>
-      <view class="tick east">东</view>
-      <view class="tick south">南</view>
-      <view class="tick west">西</view>
-      <view class="needle" style="transform: rotate({{-direction}}deg)">
-        <view class="needle-north"></view>
-        <view class="needle-south"></view>
+  <!-- 状态行 -->
+  <view class="hud-status">
+    <view class="hud-line1"><view class="hud-dot"></view>GNSS 高精度定位 · 战术 HUD 已激活</view>
+    <view class="hud-line2">GPS / 北斗 / GLONASS · WGS-84 · MSL 高度</view>
+  </view>
+
+  <!-- 遥测三栏 -->
+  <view class="hud-card tele">
+    <view class="tele-col">
+      <view class="tele-label">参考海拔</view>
+      <view class="tele-val">{{altitude || '--'}}</view>
+      <view class="tele-sub">≈ MSL / WGS-84</view>
+    </view>
+    <view class="tele-col">
+      <view class="tele-label">精准纬度</view>
+      <view class="tele-val">{{latitude || '--'}}</view>
+      <view class="tele-sub">{{latDir}}</view>
+    </view>
+    <view class="tele-col">
+      <view class="tele-label">精准经度</view>
+      <view class="tele-val">{{longitude || '--'}}</view>
+      <view class="tele-sub">{{lonDir}}</view>
+    </view>
+  </view>
+
+  <!-- 精度双栏 -->
+  <view class="acc-grid">
+    <view class="acc-box">
+      <view class="acc-left">
+        <view class="acc-icon">⌖</view>
+        <view>
+          <view class="acc-title">水平精度</view>
+          <view class="acc-sub">ACCURACY</view>
+        </view>
       </view>
-      <view class="center"></view>
+      <view class="acc-val">
+        <view class="acc-num">{{hAccuracy}}</view>
+        <view class="acc-bars">
+          <view class="acc-bar {{hBars >= 1 ? 'on' : ''}}"></view>
+          <view class="acc-bar {{hBars >= 2 ? 'on' : ''}}"></view>
+          <view class="acc-bar {{hBars >= 3 ? 'on' : ''}}"></view>
+          <view class="acc-bar {{hBars >= 4 ? 'on' : ''}}"></view>
+        </view>
+      </view>
+    </view>
+    <view class="acc-box">
+      <view class="acc-left">
+        <view class="acc-icon">⇕</view>
+        <view>
+          <view class="acc-title">垂直精度</view>
+          <view class="acc-sub">ESTIMATED</view>
+        </view>
+      </view>
+      <view class="acc-val">
+        <view class="acc-num">{{vAccuracy}}</view>
+        <view class="acc-bars">
+          <view class="acc-bar {{vBars >= 1 ? 'on' : ''}}"></view>
+          <view class="acc-bar {{vBars >= 2 ? 'on' : ''}}"></view>
+          <view class="acc-bar {{vBars >= 3 ? 'on' : ''}}"></view>
+          <view class="acc-bar {{vBars >= 4 ? 'on' : ''}}"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 罗盘舞台 -->
+  <view class="hud-stage cmp-stage">
+    <view class="hud-cross-l"></view>
+    <view class="hud-cross-r"></view>
+
+    <!-- 静态刻度环：粗内环 + 断续外环 + 刻度（不随航向旋转，保持视觉稳定） -->
+    <view class="cmp-layer">
+      <view class="cmp-ring-in"></view>
+      <view class="cmp-ring-dash"></view>
+      <view class="cmp-ring-out"></view>
+    </view>
+    <!-- 刻度环：静态（不随航向转）。外层位移 → 中层零尺寸旋转 → 内层刻度线 -->
+    <view class="cmp-dial">
+      <view
+        class="cmp-tick {{item.major ? 'major' : (item.mid ? 'mid' : '')}}"
+        wx:for="{{ticks}}"
+        wx:key="deg"
+        style="transform:translate({{item.x}},{{item.y}})"
+      ><view class="cmp-tick-r" style="transform:{{item.rot}}"><view class="cmp-tick-l" style="height:{{item.h}}rpx"></view></view></view>
     </view>
 
-    <view class="degree">{{direction}}°</view>
-    <view class="direction">{{dirText}}</view>
-    <view class="tip">读数不稳时，请将手机按 8 字形缓慢移动进行校准。</view>
+    <!-- 动态层：方位字、度数、双色磁针随航向整体旋转 -->
+    <view class="hud-rotor" style="transform:rotate({{dialRotate}}deg)">
+      <view class="hud-slot" style="transform:translate({{cN.x}}rpx,{{cN.y}}rpx)"><view class="hud-cardinal n">北</view></view>
+      <view class="hud-slot" style="transform:translate({{cE.x}}rpx,{{cE.y}}rpx)"><view class="hud-cardinal">东</view></view>
+      <view class="hud-slot" style="transform:translate({{cS.x}}rpx,{{cS.y}}rpx)"><view class="hud-cardinal">南</view></view>
+      <view class="hud-slot" style="transform:translate({{cW.x}}rpx,{{cW.y}}rpx)"><view class="hud-cardinal">西</view></view>
+      <view class="hud-degree" wx:for="{{degLabels}}" wx:key="deg" style="transform:translate({{item.x}}rpx,{{item.y}}rpx) rotate({{item.rot}}deg)">{{item.deg}}</view>
+
+      <!-- 双色磁针：红针指北、白银针指南，绕中心旋转 -->
+      <view class="hud-needle">
+        <view class="hud-needle-n"></view>
+        <view class="hud-needle-s"></view>
+      </view>
+    </view>
+
+    <!-- 顶部固定基准三角 -->
+    <view class="cmp-marker"></view>
+
+    <!-- 中央读数盘 -->
+    <view class="hud-hub">
+      <view class="hub-num">{{direction}}<text class="hub-unit">°</text></view>
+      <view class="hub-dir">{{dirEn}}</view>
+      <view class="hub-sub">AZIMUTH</view>
+    </view>
+
+    <!-- 左上：航向角（点击回到正北参考） -->
+    <view class="cmp-badge b-tr" bindtap="resetHeading">
+      <view class="cmp-badge-k">HEADING</view>
+      <view class="cmp-badge-v">{{direction}}°</view>
+    </view>
+    <!-- 右下：磁偏角补偿状态 -->
+    <view class="cmp-badge b-bl {{declinationOn ? 'on' : ''}}" bindtap="toggleDeclination">
+      <view class="cmp-badge-k">BEARING OFFSET</view>
+      <view class="cmp-badge-v">{{declinationOn ? declinationText : '0.0°'}}</view>
+    </view>
   </view>
+
+  <view wx:if="{{error}}" class="hud-hint" style="color:#fca5a5">{{error}}</view>
+  <view class="hud-hint cmp-hint">
+    <view class="cmp-hint-main">海拔为手机定位返回的参考值</view>
+    <view class="cmp-hint-sub">开阔室外更稳定，远离磁场干扰</view>
+  </view>
+  <view class="hud-status-line">{{magStatus}}</view>
+
+  <button class="hud-btn" bindtap="getLocation">⌖ 重新定位</button>
 </view>

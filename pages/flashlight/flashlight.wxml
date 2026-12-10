@@ -1,4 +1,4 @@
-<view class="page flashlight-page">
+<view class="page flashlight-page {{theme === 'light' ? 'theme-light' : ''}}" style="--ui:{{uiColor}}">
   <camera
     wx:if="{{cameraMounted}}"
     device-position="back"
@@ -8,21 +8,102 @@
     class="hidden-camera"
   ></camera>
 
-  <view class="status {{isOn ? 'on' : ''}}">
-    {{isStarting ? '正在开启' : (permissionDenied ? '需要相机权限' : (isOn ? '闪光灯已开启' : '闪光灯已关闭'))}}
+  <view class="topbar">
+    <view class="capsule" bindtap="goHome">首页</view>
   </view>
 
-  <button class="power {{isOn ? 'on' : ''}}" bindtap="toggle" disabled="{{isStarting}}">
-    {{permissionDenied ? '去授权' : (isOn ? '关闭' : '开启')}}
-  </button>
-
-  <button class="secondary" bindtap="toggleScreen">
-    {{screenOn ? '关闭屏幕光' : '屏幕光备用'}}
-  </button>
-
-  <view class="tip">
-    优先调用手机真实闪光灯，需要相机权限；若设备或权限不支持，可使用屏幕光备用。
+  <!-- 手电筒：实拍底图 + 灯头呼吸光晕 -->
+  <view class="torch">
+    <view class="torch-stage {{isOn || screenOn ? 'lit' : ''}}">
+      <!-- 灯头外扩光晕：在底图之后，向灯头四周溢出 -->
+      <view class="glow-wrap bloom-wrap" style="opacity:{{brightness / 100}}">
+        <view class="head-bloom"></view>
+      </view>
+      <image class="torch-img" src="/images/torch-body.png" mode="widthFix" />
+      <!-- 灯口镜片发光：覆盖在反光杯上 -->
+      <view class="glow-wrap core-wrap" style="opacity:{{brightness / 100}}">
+        <view class="head-core"></view>
+      </view>
+      <!-- 电源键热区：与图中电源圆键对齐 -->
+      <view class="power-hit" bindtap="toggle"></view>
+    </view>
+    <view class="torch-state">{{isStarting ? '开启中' : (permissionDenied ? '去授权' : (isOn || screenOn ? '已开启' : '点击电源键'))}}</view>
+    <view class="battery-bar"><view class="battery-fill" style="width:{{brightness}}%"></view></view>
+    <view class="battery-text">{{brightness}}%</view>
   </view>
 
-  <view wx:if="{{screenOn}}" class="screen-light" bindtap="toggleScreen"></view>
+  <!-- 倒计时：位于电量与屏幕光按钮之间 -->
+  <view class="countdown {{timerRunning ? 'active' : ''}}">
+    <view class="countdown-num">{{timerRemain || '00:00'}}</view>
+    <view class="countdown-tip">{{timerRunning ? '剩余自动关闭时间' : '未启用定时'}}</view>
+  </view>
+
+  <button class="secondary" bindtap="toggleScreen">{{screenOn ? '关闭屏幕光' : '屏幕光'}}</button>
+
+  <!-- 功能入口：置于屏幕光按钮下方 -->
+  <view class="entry-row">
+    <button class="entry-btn" bindtap="toggleTimer"><text class="entry-ico">◷</text>定时</button>
+    <button class="entry-btn" bindtap="toggleTheme"><text class="entry-ico">◈</text>灯光主题</button>
+  </view>
+
+  <!-- 灯光主题面板：点遮罩关闭 -->
+  <view class="modal" wx:if="{{showTheme}}" bindtap="toggleTheme">
+    <view class="modal-card" catchtap="keepPanel">
+      <view class="modal-title">选择灯光主题</view>
+      <view class="swatch-grid">
+        <view
+          class="swatch {{uiColor === item.value ? 'sel' : ''}}"
+          wx:for="{{uiThemes}}"
+          wx:key="value"
+          data-color="{{item.value}}"
+          bindtap="pickTheme"
+        >
+          <view class="dot" style="background:{{item.value}}"></view>
+          <text class="cname">{{item.name}}</text>
+        </view>
+      </view>
+      <!-- 亮度调节 -->
+      <view class="theme-bright">
+        <view class="bright-row">
+          <text class="bright-label">亮度</text>
+          <text class="bright-val">{{brightness}}%</text>
+        </view>
+        <slider
+          class="bright-slider"
+          min="10"
+          max="100"
+          step="1"
+          value="{{brightness}}"
+          activeColor="{{uiColor}}"
+          backgroundColor="#2a323d"
+          block-color="#ffffff"
+          block-size="22"
+          bindchanging="onBrightness"
+          bindchange="onBrightness"
+        />
+      </view>
+      <button class="btn" bindtap="toggleTheme">关闭</button>
+    </view>
+  </view>
+
+  <!-- 定时面板：点遮罩关闭，输入框与确认按钮内点不关闭 -->
+  <view class="modal" wx:if="{{showTimer}}" bindtap="closeTimer">
+    <view class="modal-card">
+      <view class="modal-title">设置自动关闭时间</view>
+      <view class="timer-list">
+        <view class="timer-item" bindtap="setTimer" data-min="0">取消定时</view>
+        <view class="timer-item" wx:for="{{timerOptions}}" wx:key="*this" bindtap="setTimer" data-min="{{item}}">{{item}} 分钟</view>
+      </view>
+      <view class="timer-custom" catchtap="keepPanel">
+        <input class="timer-input" placeholder="自定义分钟数" type="number" value="{{timerInput}}" bindinput="onTimerInput" />
+        <button class="timer-ok" bindtap="setCustomTimer">确定</button>
+      </view>
+      <view class="modal-hint">点击其他位置可关闭</view>
+    </view>
+  </view>
+
+  <!-- 屏幕光：底色=当前灯光主题色；仅在定时生效时用反色浮出倒计时 -->
+  <view class="screen-light" wx:if="{{screenOn}}" style="background:{{screenColor}}" bindtap="toggleScreen">
+    <view class="sl-countdown" wx:if="{{timerRunning}}" style="color:{{screenColorText}}">{{timerRemain}}</view>
+  </view>
 </view>

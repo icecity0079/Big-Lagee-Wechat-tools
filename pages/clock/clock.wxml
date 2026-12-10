@@ -1,11 +1,108 @@
-<view class="page" style="background:{{bg}};color:{{fg}}">
-  <view class="back" bindtap="back">‹ 返回</view>
+<view class="clock-page {{landscape ? 'landscape' : ''}} {{showControl && !landscape && segTab === 'clock' ? 'shift' : ''}}" bindtap="toggleBar">
+  <view class="clock-top {{showBar ? '' : 'hide'}}" catchtap="keepBar">
+    <view class="capsule" catchtap="goHome">首页</view>
+    <view class="seg clock-seg">
+      <view class="seg-item {{segTab === 'clock' ? 'active' : ''}}" catchtap="switchSeg" data-key="clock">时钟</view>
+      <view class="seg-item {{segTab === 'timer' ? 'active' : ''}}" catchtap="switchSeg" data-key="timer">计时</view>
+    </view>
+    <view class="capsule" catchtap="toggleControl">设置</view>
+  </view>
 
-  <view class="clock">{{time}}</view>
-  <view class="date">{{date}}</view>
+  <!-- 时钟 -->
+  <block wx:if="{{segTab === 'clock'}}">
+    <view class="clock-main" style="color:{{timeColor}}">
+      <view class="time-block">
+        <view class="big-time" style="color:{{timeColor}};{{timeSizeStyle}}" catchtap="toggleFormat">{{time}}</view>
+        <view class="ampm" wx:if="{{ampm}}">{{ampm}}</view>
+      </view>
 
-  <view class="controls">
-    <button size="mini" bindtap="toggleFormat">{{format === 24 ? '12小时制' : '24小时制'}}</button>
-    <button size="mini" bindtap="toggleTheme">{{theme === 'dark' ? '浅色' : '深色'}}</button>
+      <!-- 西历 / 农历 同行双栏；西历下方是周数与星座，农历下方是干支与节气 -->
+      <view class="date-grid">
+        <view class="date-col">
+          <view class="d-main">{{dateText}}</view>
+          <view class="d-sub">星期{{weekDay}} · 第 {{weekNo}} 周</view>
+          <view class="d-sub">{{signText}}</view>
+        </view>
+        <view class="date-col">
+          <view class="d-main">{{lunarText}}</view>
+          <view class="d-sub">{{yearText}}</view>
+          <view class="d-sub">{{termText}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 计时 -->
+  <block wx:if="{{segTab === 'timer'}}">
+    <view class="clock-main" style="color:{{timeColor}}">
+      <view class="big-time" style="color:{{timeColor}};{{timeSizeStyle}}">{{timerDisplay}}</view>
+      <view class="timer-state">{{timerLabel}} · {{timerStatus}}</view>
+    </view>
+    <view class="timer-btns {{showControl ? 'gone' : ''}}">
+      <button class="tbtn tbtn-primary {{timerRunning ? 'off' : ''}}" catchtap="startTimer">开始</button>
+      <button class="tbtn {{timerRunning ? '' : 'off'}}" catchtap="pauseTimer">暂停</button>
+      <button class="tbtn" catchtap="resetTimer">重置</button>
+    </view>
+  </block>
+
+  <!-- 控制面板 -->
+  <view class="control" wx:if="{{showControl}}" catchtap="keepBar">
+    <view class="control-head">
+      <text class="control-title">{{segTab === 'timer' ? '计时控制' : '时钟设置'}}</text>
+      <view class="close" catchtap="toggleControl">×</view>
+    </view>
+
+    <block wx:if="{{segTab === 'timer'}}">
+      <view class="control-label">倒计时时长<text class="control-sub">选定后点「开始」才会计时</text></view>
+      <view class="countdown-row">
+        <view
+          class="cd-chip {{timerTotal === item.sec ? 'on' : ''}}"
+          wx:for="{{presets}}"
+          wx:key="sec"
+          catchtap="setCountdown"
+          data-sec="{{item.sec}}"
+        >{{item.label}}</view>
+      </view>
+
+      <view class="control-label">自定义<text class="control-sub">时 : 分 : 秒</text></view>
+      <view class="custom-row">
+        <input class="num-input" type="number" maxlength="2" placeholder="时" value="{{setH}}" bindinput="onHInput" />
+        <text class="colon">:</text>
+        <input class="num-input" type="number" maxlength="2" placeholder="分" value="{{setM}}" bindinput="onMInput" />
+        <text class="colon">:</text>
+        <input class="num-input" type="number" maxlength="2" placeholder="秒" value="{{setS}}" bindinput="onSInput" />
+      </view>
+      <view class="custom-foot">
+        <text class="custom-hint">设为 00:00:00 则正向计时（秒表）</text>
+        <button class="set-btn" catchtap="startCustomTimer">设定</button>
+      </view>
+    </block>
+
+    <block wx:if="{{segTab === 'clock'}}">
+      <view class="control-label">时间颜色<text class="control-sub">当前：{{timeColorName}}</text></view>
+      <view class="swatch-grid">
+        <view
+          class="swatch {{timeColor === item.value ? 'sel' : ''}}"
+          wx:for="{{timeColors}}"
+          wx:key="value"
+          catchtap="pickColor"
+          data-value="{{item.value}}"
+        >
+          <view class="dot" style="background:{{item.value}}"></view>
+          <text class="cname">{{item.name}}</text>
+        </view>
+      </view>
+
+      <view class="control-label">显示方向</view>
+      <view class="countdown-row">
+        <view class="cd-chip {{!landscape ? 'on' : ''}}" catchtap="pickOrientation" data-v="portrait">竖屏（默认）</view>
+        <view class="cd-chip {{landscape ? 'on' : ''}}" catchtap="pickOrientation" data-v="landscape">横屏显示</view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 横屏时点屏幕隐藏控件，这里给一个旋转快捷键（顶栏隐藏时同步淡出，避免与顶部按钮重叠） -->
+  <view class="rotate-btn {{landscape && !showBar ? 'dim' : ''}}" catchtap="toggleLandscape">
+    {{landscape ? '⤺ 竖屏' : '⤻ 横屏'}}
   </view>
 </view>

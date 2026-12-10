@@ -1,3 +1,7 @@
 {
-  "navigationBarTitleText": "指南针"
+  "navigationBarTitleText": "指南针",
+  "navigationStyle": "custom",
+  "backgroundColor": "#050b14",
+  "backgroundColorTop": "#050b14",
+  "backgroundColorBottom": "#03070d"
 }

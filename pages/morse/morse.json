@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "莫斯码"
+  "navigationBarTitleText": "摩斯码",
+  "navigationStyle": "custom",
+  "backgroundColor": "#020608",
+  "backgroundTextStyle": "light"
 }

@@ -1,0 +1,49 @@
+<view class="sl-page" bindtap="togglePanel">
+  <!-- 发光层：停止时归零 -->
+  <view class="light-layer" style="background:{{color}};opacity:{{layerOpacity}}"></view>
+
+  <!-- 顶部：居屏幕顶端 10% 处 -->
+  <view class="sl-top">
+    <view class="capsule" catchtap="goHome">首页</view>
+    <view class="capsule status" catchtap="togglePanel">{{statusText}}</view>
+  </view>
+
+  <!-- 底部：开始 / 停止 -->
+  <view class="bottom-bar">
+    <button class="action-btn {{running ? 'l-btn-danger' : 'l-btn-primary'}}" catchtap="toggleRun">{{running ? '停止' : '开始'}}</button>
+    <view class="tap-hint">{{showPanel ? '点击空白处收起设置' : '点击屏幕可调颜色与亮度'}}</view>
+  </view>
+
+  <!-- 配置面板：点面板内部不关闭，点其他位置关闭 -->
+  <view class="sheet {{showPanel ? '' : 'hidden'}}" catchtap="keepPanel">
+    <view class="panel-title">灯光主题（与手电筒同步）</view>
+    <view class="swatch-grid">
+      <view
+        class="swatch {{color === item.value ? 'sel' : ''}}"
+        wx:for="{{colors}}"
+        wx:key="value"
+        data-color="{{item.value}}"
+        catchtap="pickColor"
+      >
+        <view class="dot" style="background:{{item.value}}"></view>
+        <text class="cname">{{item.name}}</text>
+      </view>
+    </view>
+
+    <view class="slider-label">
+      <text>亮度</text>
+      <text class="val">{{brightness}}%</text>
+    </view>
+    <slider
+      min="10"
+      max="100"
+      step="5"
+      value="{{brightness}}"
+      activeColor="#22d3ee"
+      block-color="#ffffff"
+      block-size="26"
+      bindchanging="onBrightness"
+      bindchange="onBrightness"
+    />
+  </view>
+</view>

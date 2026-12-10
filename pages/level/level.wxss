@@ -1,0 +1,258 @@
+/* 水平仪：赛博 HUD 风格，通用样式在 app.wxss 的 .hud-* 里 */
+
+/* 使用提示区：提示与精度参数合并成一行，给盘面腾出高度 */
+.lv-sub {
+  margin-top: 6rpx;
+  padding-top: 6rpx;
+  border-top: 1rpx solid rgba(34, 211, 238, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.lv-tips {
+  font-size: 21rpx;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+.lv-tech {
+  font-size: 18rpx;
+  color: #4b6c80;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  border: 1rpx solid rgba(34, 211, 238, 0.2);
+}
+
+/* 雷达盘
+   盘面高度按屏划分：默认 302px（内盘 252rpx 居中刚好放下）；
+   小屏收到 256px，同时把直径 252rpx 的内盘等比缩到 212rpx，避免圆盘溢出压住下方读数 */
+.lv-stage {
+  height: 604rpx;
+  margin-top: 6rpx;
+  margin-bottom: 4rpx;
+}
+@media (max-height: 720px) {
+  .lv-stage { height: 480rpx; margin-top: 10rpx; margin-bottom: 4rpx; }
+  .lv-stage .lv-dial,
+  .lv-stage .lv-ring { transform: scale(0.79); }
+}
+
+/* 主盘底面：深青径向渐变 */
+.lv-dial {
+  position: absolute; left: 50%; top: 50%;
+  width: 504rpx; height: 504rpx; margin: -252rpx 0 0 -252rpx;
+  border-radius: 50%; box-sizing: border-box;
+  border: 3rpx solid rgba(34, 211, 238, 0.45);
+  background: radial-gradient(circle, rgba(13, 59, 56, 0.6) 0%, rgba(7, 30, 43, 0.78) 68%, rgba(4, 16, 26, 0.94) 100%);
+}
+/* 圆环基础类（先声明，修饰类随后覆盖） */
+.lv-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  border: 2rpx solid rgba(34, 211, 238, 0.3);
+}
+/* 外圈装甲环 + 断续环 */
+.lv-ring-out {
+  width: 576rpx; height: 576rpx; margin: -288rpx 0 0 -288rpx;
+  border-color: rgba(34, 211, 238, 0.25);
+}
+.lv-ring-dash {
+  width: 544rpx; height: 544rpx; margin: -272rpx 0 0 -272rpx;
+  border: 3rpx dashed rgba(34, 211, 238, 0.45);
+}
+.lv-ring-text {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48rpx;
+  height: 22rpx;
+  margin-left: -24rpx;
+  margin-top: -11rpx;
+  font-size: 17rpx;
+  color: #7aa2b8;
+  text-align: center;
+  line-height: 22rpx;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* 360° 刻度：位移层 → 零尺寸旋转层 → 刻度线 */
+.lv-tick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.lv-tick-r { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.lv-tick-l {
+  position: absolute; left: -1rpx; bottom: 0;
+  width: 2rpx; height: 16rpx;
+  background: rgba(34, 211, 238, 0.35);
+}
+.lv-tick.major .lv-tick-l { left: -2rpx; width: 4rpx; background: rgba(52, 211, 153, 0.9); }
+
+/* 方位参考字 */
+.lv-cardinal {
+  position: absolute; left: 50%; top: 50%;
+  width: 44rpx; height: 30rpx; margin-left: -22rpx; margin-top: -15rpx;
+  font-size: 24rpx; font-weight: 700; color: #cbd5e1;
+  text-align: center; line-height: 30rpx;
+  text-shadow: 0 0 10rpx #04101a, 0 0 10rpx #04101a, 0 0 6rpx #04101a;
+  z-index: 6;
+}
+
+.lv-axis-h, .lv-axis-v { position: absolute; background: rgba(52, 211, 153, 0.5); }
+.lv-axis-h { left: 50%; top: 50%; width: 456rpx; height: 2rpx; margin: -1rpx 0 0 -228rpx; }
+.lv-axis-v { top: 50%; left: 50%; height: 456rpx; width: 2rpx; margin: -228rpx 0 0 -1rpx; }
+.lv-center {
+  position: absolute; left: 50%; top: 50%; width: 14rpx; height: 14rpx;
+  margin-left: -7rpx; margin-top: -7rpx; border-radius: 50%;
+  background: #34d399; box-shadow: 0 0 16rpx #34d399;
+}
+
+/* 气泡：translate 由 JS 给出（rpx 位移），三层都锚在圆心上 */
+.lv-bubble {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 8;
+}
+/* 外光晕环 */
+.lv-bubble-glow {
+  position: absolute; left: -44rpx; top: -44rpx;
+  width: 88rpx; height: 88rpx; border-radius: 50%;
+  background: rgba(52, 211, 153, 0.16);
+  border: 3rpx solid #6ee7b7;
+  box-shadow: 0 0 22rpx rgba(52, 211, 153, 0.55);
+  box-sizing: border-box;
+}
+/* 气泡主体 */
+.lv-bubble-core {
+  position: absolute; left: -30rpx; top: -30rpx;
+  width: 60rpx; height: 60rpx; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #a7f3d0 0%, #34d399 45%, #059669 86%, #064e3b 100%);
+  opacity: 0.94;
+  box-shadow: 0 0 26rpx rgba(52, 211, 153, 0.6);
+  transition: box-shadow 0.2s ease;
+}
+.lv-bubble.ok .lv-bubble-glow { border-color: #ecfdf5; box-shadow: 0 0 32rpx rgba(52, 211, 153, 0.95); }
+.lv-bubble.ok .lv-bubble-core { box-shadow: 0 0 32rpx rgba(52, 211, 153, 0.85); }
+.lv-bubble-dot {
+  position: absolute; left: -5rpx; top: -5rpx;
+  width: 10rpx; height: 10rpx; border-radius: 50%;
+  background: #022c22;
+}
+
+
+/* 四角徽章 */
+.lv-badge {
+  position: absolute;
+  width: 112rpx;
+  padding: 9rpx 0;
+  border-radius: 16rpx;
+  background: rgba(8, 20, 34, 0.86);
+  border: 1rpx solid rgba(34, 211, 238, 0.28);
+  text-align: center;
+  z-index: 9;
+}
+.lv-badge-k { font-size: 15rpx; color: #7aa2b8; line-height: 1.3; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.lv-badge-v { font-size: 21rpx; font-weight: 700; color: #34d399; line-height: 1.3; font-family: ui-monospace, Menlo, Consolas, monospace; }
+/* 徽章不再钉在盘面四角，改为顶部 / 指标区两条横向条带 */
+.lv-top-badges,
+.lv-foot-badges {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.lv-top-badges { margin-top: 12rpx; }
+.lv-foot-badges { margin-top: 10rpx; }
+.lv-top-badges .lv-badge,
+.lv-foot-badges .lv-badge { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
+
+
+/* 状态行 */
+.lv-state {
+  margin-top: 22rpx;
+  text-align: center;
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+  color: #7aa2b8;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.lv-state.ok { color: #34d399; text-shadow: 0 0 16rpx rgba(52, 211, 153, 0.5); }
+
+/* 三栏数值卡片 */
+.lv-metrics { display: flex; margin-top: 20rpx; }
+.lv-metric {
+  flex: 1;
+  background: rgba(10, 23, 36, 0.84);
+  border: 2rpx solid rgba(16, 185, 129, 0.42);
+  border-radius: 18rpx;
+  padding: 14rpx 14rpx 12rpx;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.lv-metric + .lv-metric { margin-left: 12rpx; }
+.lv-metric.ok {
+  border-color: #34d399;
+  box-shadow: 0 0 20rpx rgba(16, 185, 129, 0.28), inset 0 0 18rpx rgba(16, 185, 129, 0.12);
+}
+.lv-metric-k { font-size: 20rpx; color: #cbd5e1; }
+.lv-metric-mid { display: flex; align-items: baseline; justify-content: space-between; margin: 6rpx 0 2rpx; }
+.lv-metric-v {
+  font-size: 40rpx; font-weight: 800; color: #34d399;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  text-shadow: 0 0 14rpx rgba(52, 211, 153, 0.4);
+  line-height: 1.1;
+}
+.lv-metric-a { font-size: 22rpx; color: #34d399; }
+.lv-metric-sub { font-size: 16rpx; color: #4b6c80; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+/* 迷你游标条 */
+.lv-track {
+  position: relative;
+  height: 10rpx;
+  margin-top: 10rpx;
+  background: rgba(3, 10, 18, 0.9);
+  border: 1rpx solid rgba(34, 211, 238, 0.25);
+  border-radius: 6rpx;
+}
+.lv-track-c {
+  position: absolute; left: 50%; top: -2rpx; bottom: -2rpx;
+  width: 1rpx; background: rgba(255, 255, 255, 0.45);
+}
+.lv-thumb {
+  position: absolute; top: -4rpx; bottom: -4rpx; width: 10rpx;
+  margin-left: -5rpx; border-radius: 4rpx;
+  background: #34d399; box-shadow: 0 0 10rpx rgba(52, 211, 153, 0.85);
+}
+.lv-thumb.quiet { background: rgba(52, 211, 153, 0.45); box-shadow: none; }
+.lv-thumb.total { width: 16rpx; margin-left: -8rpx; }
+
+/* ============ 版面节奏 ============
+   顶栏让位的空白由 .hud-top-fixed-spacer 统一负责，这里只保留内容自身的间距；
+   后面几段把剩余空白放大到盘面与指标区之间，让首屏被撑开 */
+.lv-sub { margin-top: 12rpx; }
+.lv-stage { margin-top: 62rpx; }
+.lv-state { margin-top: 40rpx; }
+.lv-foot-badges { margin-top: 26rpx; }
+.lv-metrics { margin-top: 40rpx; }
+.hud-status-line { margin-top: 30rpx; }
+.hud-btn { margin-top: 44rpx; }
+
+@media (max-height: 720px) {
+  .hud-status .hud-line2 { margin-top: 2rpx; }
+  .lv-sub { margin-top: 8rpx; padding-top: 4rpx; }
+  .lv-sub .lv-tips { font-size: 21rpx; }
+  .lv-sub .lv-tech { font-size: 19rpx; padding: 0 8rpx; letter-spacing: 0; }
+  /* 小屏余量有限：盘面下方各段留白按比例放大，整体仍在首屏内 */
+  .lv-stage { height: 480rpx; margin-top: 10rpx; }
+  .lv-stage .lv-dial,
+  .lv-stage .lv-ring { transform: scale(0.79); }
+  .lv-state { margin-top: 22rpx; }
+  .lv-foot-badges { margin-top: 10rpx; }
+  .lv-metrics { margin-top: 12rpx; }
+  .hud-status-line { margin-top: 8rpx; }
+  .hud-btn { margin-top: 10rpx; }
+}

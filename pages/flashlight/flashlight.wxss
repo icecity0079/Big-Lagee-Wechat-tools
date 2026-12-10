@@ -1,58 +1,273 @@
-.flashlight-page {
-  justify-content: flex-start;
-}
+.flashlight-page { align-items: center; position: relative; }
+.hidden-camera { position: absolute; left: -9999rpx; top: -9999rpx; width: 1rpx; height: 1rpx; opacity: 0; }
 
-.hidden-camera {
+/* 手电筒：实拍底图 + 灯头光晕 */
+.torch { display: flex; flex-direction: column; align-items: center; margin-top: 0; }
+.torch-stage {
+  position: relative;
+  width: 340rpx;
+  height: 773rpx;
+  display: block;
+}
+.torch-img {
+  width: 340rpx;
+  height: 773rpx;
+  display: block;
+  position: relative;
+  z-index: 2;
+  transition: filter 0.35s ease;
+}
+/* 发光层容器：整层透明度=亮度，实现亮度调节 */
+.glow-wrap {
   position: absolute;
-  left: -9999rpx;
-  top: -9999rpx;
-  width: 1rpx;
-  height: 1rpx;
-  opacity: 0;
-}
-
-.status {
-  margin-top: 40rpx;
-  font-size: 34rpx;
-  color: #9ca3af;
-}
-
-.status.on {
-  color: #fbbf24;
-}
-
-.power {
-  width: 320rpx;
-  height: 320rpx;
-  border-radius: 50%;
-  margin-top: 48rpx;
-  line-height: 320rpx;
-  background: #1f2937;
-  color: #e5e7eb;
-  font-size: 40rpx;
-  font-weight: 700;
-}
-
-.power.on {
-  background: #fbbf24;
-  color: #111827;
-  box-shadow: 0 0 80rpx rgba(251, 191, 36, 0.45);
-}
-
-.secondary {
-  margin-top: 48rpx;
-  width: 360rpx;
-  background: transparent;
-  color: #93c5fd;
-  border: 1rpx solid #374151;
-}
-
-.screen-light {
-  position: fixed;
-  left: 0;
   top: 0;
   right: 0;
   bottom: 0;
-  background: #ffffff;
-  z-index: 999;
+  left: 0;
+  pointer-events: none;
+}
+.bloom-wrap { z-index: 1; }
+.core-wrap { z-index: 3; }
+
+/* 灯头外扩光晕：底图之前，向灯头四周溢出（中心对齐镜片，镜片中心约图高 9.8%） */
+.head-bloom {
+  position: absolute;
+  top: -13.5%;
+  left: 50%;
+  width: 480rpx;
+  height: 360rpx;
+  margin-left: -240rpx;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.85) 0%,
+    var(--ui) 20%,
+    rgba(255,255,255,0.22) 44%,
+    rgba(255,255,255,0) 70%);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+/* 灯口镜片发光：尺寸贴合反光杯（y 4%–15.5%，宽约 88%） */
+.head-core {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  width: 300rpx;
+  height: 120rpx;
+  margin-left: -150rpx;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 48%,
+    #ffffff 0%,
+    #ffffff 34%,
+    rgba(255,255,255,0.95) 52%,
+    var(--ui) 82%,
+    rgba(255,255,255,0.35) 94%,
+    rgba(255,255,255,0) 100%);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.torch-stage.lit .head-bloom {
+  animation: bloom-breathe 2.6s ease-in-out infinite;
+}
+.torch-stage.lit .head-core {
+  animation: core-breathe 2.6s ease-in-out infinite;
+}
+.torch-stage.lit .torch-img {
+  filter: drop-shadow(0 0 24rpx var(--ui));
+}
+@keyframes bloom-breathe {
+  0%   { opacity: 0.72; transform: scale(0.92); }
+  50%  { opacity: 1;    transform: scale(1.10); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}
+@keyframes core-breathe {
+  0%   { opacity: 0.88; transform: scale(0.97); }
+  50%  { opacity: 1;    transform: scale(1.03); }
+  100% { opacity: 0.88; transform: scale(0.97); }
+}
+
+/* 电源键热区：实测圆心 (49.5%, 45.3%)，外环直径约图高 11.2% → 90rpx */
+.power-hit {
+  position: absolute;
+  top: 39.5%;
+  left: 49.5%;
+  width: 90rpx;
+  height: 90rpx;
+  margin-left: -45rpx;
+  border-radius: 50%;
+  z-index: 4;
+  transition: box-shadow 0.3s ease, background 0.3s ease;
+}
+.torch-stage.lit .power-hit {
+  box-shadow: 0 0 0 2rpx var(--ui), 0 0 20rpx 4rpx var(--ui);
+  background: radial-gradient(circle, rgba(255,255,255,0.12), rgba(255,255,255,0) 68%);
+}
+.power-hit:active { background: rgba(255,255,255,0.22); }
+
+.torch-state {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--text-sub);
+  position: relative;
+  z-index: 2;
+}
+
+.battery-bar { width: 160rpx; height: 12rpx; border-radius: 6rpx; background: #374151; margin-top: 14rpx; overflow: hidden; }
+.battery-fill { height: 100%; background: var(--ui); border-radius: 6rpx; transition: width 0.2s ease; }
+.battery-text { color: var(--text-sub); font-size: 22rpx; margin-top: 6rpx; }
+
+/* 倒计时：电量与屏幕光按钮之间 */
+.countdown {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 16rpx;
+}
+.countdown-num {
+  font-size: 48rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  line-height: 1.15;
+  transition: color 0.25s ease;
+}
+.countdown.active .countdown-num { color: var(--ui); }
+.countdown-tip { font-size: 21rpx; color: var(--text-dim); margin-top: 4rpx; }
+
+.secondary {
+  margin-top: 16rpx;
+  background: var(--card);
+  color: var(--text);
+  border: 1rpx solid var(--line);
+  width: 320rpx;
+  box-sizing: border-box;
+  height: 76rpx;
+  line-height: 76rpx;
+  padding: 0;
+  font-size: 27rpx;
+  text-align: center;
+  border-radius: 999rpx;
+}
+
+/* 功能入口行：左右边缘与屏幕光按钮完全对齐（同为 320rpx 边框盒） */
+.entry-row {
+  width: 320rpx;
+  box-sizing: border-box;
+  display: flex;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+.entry-btn {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 76rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  color: var(--text);
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  padding: 0;
+  text-align: center;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.entry-ico { font-size: 26rpx; color: var(--accent); margin-right: 6rpx; flex: 0 0 auto; }
+
+/* 弹层 */
+.modal {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(0,0,0,0.66);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.modal-card {
+  width: 650rpx;
+  background: #14171d;
+  border: 1rpx solid rgba(255,255,255,0.1);
+  border-radius: 28rpx;
+  padding: 34rpx 28rpx 30rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.modal-title { color: #fff; font-size: 32rpx; font-weight: 700; margin-bottom: 26rpx; }
+.modal-hint { margin-top: 18rpx; font-size: 21rpx; color: #6b7280; }
+
+/* 弹窗底部按钮：拉满弹窗宽度 */
+.modal-card .btn { width: 100%; }
+
+/* 亮度调节 */
+.theme-bright { width: 100%; margin-bottom: 22rpx; }
+.bright-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2rpx;
+}
+.bright-label { color: #e5e7eb; font-size: 26rpx; }
+.bright-val { color: #9ca3af; font-size: 24rpx; }
+.bright-slider { margin: 0 8rpx; }
+
+.timer-list { width: 100%; }
+.timer-item {
+  background: #232830; color: #e5e7eb;
+  padding: 22rpx; border-radius: 16rpx; text-align: center;
+  margin-bottom: 14rpx; font-size: 27rpx;
+}
+/* 自定义输入：高度与按钮、选项行一致 */
+.timer-custom {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 14rpx;
+  margin-top: 6rpx;
+}
+.timer-input {
+  flex: 1;
+  min-width: 0;
+  height: 78rpx;
+  line-height: 78rpx;
+  background: #232830;
+  color: #fff;
+  border-radius: 16rpx;
+  padding: 0 24rpx;
+  font-size: 27rpx;
+  box-sizing: border-box;
+}
+.timer-ok {
+  width: 180rpx;
+  height: 78rpx;
+  line-height: 78rpx;
+  padding: 0;
+  background: var(--accent);
+  color: #06121a;
+  font-size: 27rpx;
+  font-weight: 700;
+  border-radius: 16rpx;
+  text-align: center;
+}
+
+/* 屏幕光全屏层 */
+.screen-light {
+  position: fixed; inset: 0; z-index: 999;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.25s ease;
+}
+.sl-countdown {
+  font-size: 148rpx;
+  font-weight: 800;
+  letter-spacing: 4rpx;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4rpx 24rpx rgba(0,0,0,0.12);
 }

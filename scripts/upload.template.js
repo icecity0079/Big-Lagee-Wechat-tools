@@ -21,7 +21,7 @@ const QR = '<二维码输出路径>.png'        // 例：/workspace/daily-toolki
 
 // 每次提审递增版本号
 const VERSION = '1.0.0'
-const DESC = 'MVP 初始版本：手电筒/闪烁灯/莫斯码/指南针/警示灯/全屏时钟'
+const DESC = 'MVP 版本：手电筒/光线工具/摩斯码/指南针/水平仪/全屏时钟/LED弹幕'
 // ==============================
 
 const project = new ci.Project({
