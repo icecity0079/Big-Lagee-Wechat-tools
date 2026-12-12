@@ -19,9 +19,9 @@ const KEY = '<你的 .key 文件绝对路径>'   // 例：/root/uploads/.../priv
 const PROJECT_PATH = '<项目根目录>'      // 例：/workspace/daily-toolkit
 const QR = '<二维码输出路径>.png'        // 例：/workspace/daily-toolkit_预览二维码.png
 
-// 每次提审递增版本号（当前开发版 v1.5.23）
-const VERSION = '1.5.23'
-const DESC = '工具箱号 v1.5.23：战术摩斯终端（码树重排/空格闪光修复）+ 无定位指南针 + 全屏时钟/LED弹幕/光线工具，已移除 getLocation 权限'
+// 每次提审递增版本号（当前开发版 v1.5.24）
+const VERSION = '1.5.24'
+const DESC = '工具箱号 v1.5.24：新增吉伊通信（bot-avatar 双引擎全部49个表情·黑底赛博青）+ 战术摩斯终端 + 无定位指南针 + 全屏时钟/LED弹幕'
 // ==============================
 
 const project = new ci.Project({
