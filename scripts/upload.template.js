@@ -19,9 +19,9 @@ const KEY = '<你的 .key 文件绝对路径>'   // 例：/root/uploads/.../priv
 const PROJECT_PATH = '<项目根目录>'      // 例：/workspace/daily-toolkit
 const QR = '<二维码输出路径>.png'        // 例：/workspace/daily-toolkit_预览二维码.png
 
-// 每次提审递增版本号（当前开发版 v1.5.26）
-const VERSION = '1.5.26'
-const DESC = '工具箱号 v1.5.26：吉伊通信三引擎循环（表情16→状态17→赛博眼6，赛博青黑底·点击切形状·短边80%）+ 战术摩斯终端 + 无定位指南针 + 全屏时钟/LED弹幕'
+// 每次提审递增版本号（当前开发版 v1.5.27）
+const VERSION = '1.5.27'
+const DESC = '工具箱号 v1.5.27：吉伊通信赛博眼改为新表情（oba 头像 definition=cyber+立体眼，表情16+赛博眼6→状态17共39格，赛博青黑底·点击切形状·短边80%）+ 战术摩斯终端 + 无定位指南针 + 全屏时钟/LED弹幕'
 // ==============================
 
 const project = new ci.Project({

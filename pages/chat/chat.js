@@ -1,17 +1,16 @@
 /**
  * 吉伊通信 // JIYI COMMS — 动态循环头像
  *
- * 单头像循环播放（三个引擎段）：
- *   1. 默认圆形头像（bloub shape = cercle）
- *   2. 每 5 秒切换一个表情（bloub 16 种），表情全部循环完
- *   3. 继续每 5 秒切换一个状态（bloub 17 种），状态全部循环完
- *   4. 赛博眼表情（cyber 引擎 6 种眼部神态：眨眼/笑眼/视线/警戒…）
- *   5. 全部循环完回到第 1 格，如此无限循环
- *   6. 点击屏幕只切换「头像类型」（8 种形状），不打断上面的循环进度，
- *      下一格继续用新形状按当前顺序播放
- *   7. 头像尺寸 = min(屏宽, 屏高) * 0.8（px）
+ * 单头像循环播放（表情段 + 状态段）：
+ *   1. 表情段 = bloub 16 种表情 + 赛博眼 6 种神态（共 22 个「表情」）
+ *      —— 赛博眼不再是独立引擎/状态，而是 oba 家族的新头像
+ *         definition="cyber"（新版立体眼算法），按「表情」加入序列。
+ *   2. 状态段 = bloub 17 种状态。
+ *   3. 全部循环完回到第 1 格，如此无限循环。
+ *   4. 点击屏幕只切换「头像类型」（8 种形状），不打断循环进度。
+ *   5. 头像尺寸 = min(屏宽, 屏高) * 0.8（px）。
  *
- * 中间件 bot-avatar 已更新到含 cyber（赛博眼）引擎的版本。
+ * 中间件 bot-avatar 已更新到上游 a5c13417：赛博眼改为 definition="cyber"。
  */
 const CYAN = '#22d3ee'        // 赛博青（身体/描边）
 const PAPER = '#0b1020'       // 深色底（眼睛/背景）
@@ -29,7 +28,7 @@ const SHAPES = [
   { id: 'goutte', name: '水滴' }
 ]
 
-// 16 种表情（bloub expression，友好别名）
+// 16 种基础表情（bloub expression，友好别名）
 const EXPRESSIONS = [
   { id: 'neutral', name: '平静' }, { id: 'attentive', name: '专注' },
   { id: 'surprised', name: '惊讶' }, { id: 'excited', name: '兴奋' },
@@ -39,6 +38,17 @@ const EXPRESSIONS = [
   { id: 'confused', name: '困惑' }, { id: 'curious', name: '好奇' },
   { id: 'proud', name: '骄傲' }, { id: 'shy', name: '害羞' },
   { id: 'bored', name: '无聊' }, { id: 'sleepy', name: '困倦' }
+]
+
+// 【新表情】赛博眼（oba 家族 definition="cyber"，立体眼算法）
+// 作为「表情」加入表情段，神态由 state 驱动（待机/笑眼/眨眼/思索/警戒/彗眼）
+const CYBER_EXPRESSIONS = [
+  { id: 'cyber-idle', name: '赛博·待机', state: 'idle' },
+  { id: 'cyber-happy', name: '赛博·笑眼', state: 'happy' },
+  { id: 'cyber-wink', name: '赛博·眨眼', state: 'wink' },
+  { id: 'cyber-thinking', name: '赛博·思索', state: 'thinking' },
+  { id: 'cyber-alert', name: '赛博·警戒', state: 'alert' },
+  { id: 'cyber-comet', name: '赛博·彗眼', state: 'comet' }
 ]
 
 // 17 种统一状态（bloub state）
@@ -54,28 +64,18 @@ const STATES = [
   { id: 'comet', name: '彗星' }
 ]
 
-// 【新增表情】赛博眼（cyber 引擎）——整屏黑底反色 + 赛博青大眼睛 + 放大眨动
-// 复用 oba 的眼睛驱动，用不同 state 展现眨眼/笑眼/视线/警戒等神态
-const CYBER_EYES = [
-  { id: 'idle', name: '赛博·待机' },
-  { id: 'happy', name: '赛博·笑眼' },
-  { id: 'wink', name: '赛博·眨眼' },
-  { id: 'thinking', name: '赛博·思索' },
-  { id: 'alert', name: '赛博·警戒' },
-  { id: 'comet', name: '赛博·彗眼' }
-]
-
-// 完整循环序列：表情段 → 状态段 → 赛博眼段 → 回到表情
+// 完整循环序列：表情段（含赛博眼）→ 状态段 → 回到表情
 const CYCLE = []
-EXPRESSIONS.forEach(e => CYCLE.push({ engine: 'bloub', phase: 'expr', id: e.id, name: e.name }))
-STATES.forEach(s => CYCLE.push({ engine: 'bloub', phase: 'state', id: s.id, name: s.name }))
-CYBER_EYES.forEach(c => CYCLE.push({ engine: 'cyber', phase: 'cyber', id: c.id, name: c.name }))
+EXPRESSIONS.forEach(e => CYCLE.push({ phase: 'expr', id: e.id, name: e.name }))
+CYBER_EXPRESSIONS.forEach(c => CYCLE.push({ phase: 'expr', cyber: true, state: c.state, id: c.id, name: c.name }))
+STATES.forEach(s => CYCLE.push({ phase: 'state', id: s.id, name: s.name }))
 
 function pad2(n) { return n < 10 ? '0' + n : '' + n }
 
 Page({
   data: {
     engine: 'bloub',
+    definition: '',
     ink: CYAN,
     paper: PAPER,
     shape: 'cercle',
@@ -125,29 +125,37 @@ Page({
     this._applyCycle()
   },
 
-  // 把当前序列项应用到组件属性（只下发真正变化的字段，避免无谓重绘）
+  // 把当前序列项应用到组件属性
+  // 赛博眼：engine='oba' + definition='cyber'（新头像表情），神态由 state 驱动
   _applyCycle() {
     const item = CYCLE[this._cycleIdx]
-    let expression, state, phaseText
-    if (item.engine === 'cyber') {
+    let engine, definition, expression, state, phaseText
+    if (item.cyber) {
+      engine = 'oba'
+      definition = 'cyber'
       expression = 'neutral'
-      state = item.id
-      phaseText = 'CYBER EYE // 赛博眼'
+      state = item.state
+      phaseText = 'EXPRESSION // 赛博眼表情'
     } else if (item.phase === 'expr') {
+      engine = 'bloub'
+      definition = ''
       expression = item.id
       state = 'idle'
       phaseText = 'EXPRESSION // 表情'
     } else {
+      engine = 'bloub'
+      definition = ''
       expression = 'neutral'
       state = item.id
       phaseText = 'STATE // 状态'
     }
     const patch = {
-      engine: item.engine,
       phaseText: phaseText,
       currentName: item.name,
       progress: pad2(this._cycleIdx + 1) + ' / ' + CYCLE.length
     }
+    if (engine !== this.data.engine) patch.engine = engine
+    if (definition !== this.data.definition) patch.definition = definition
     if (expression !== this.data.expression) patch.expression = expression
     if (state !== this.data.state) patch.state = state
     this.setData(patch)

@@ -3,7 +3,7 @@
   <view class="hud-top">
     <view class="hud-tag">◎ JIYI // COMMS · 吉伊通信</view>
     <view class="hud-title">LIVE AVATAR</view>
-    <view class="hud-sub">赛博青 / 黑底 · 表情 → 状态 → 赛博眼</view>
+    <view class="hud-sub">赛博青 / 黑底 · 表情(含赛博眼) → 状态</view>
   </view>
 
   <!-- 动态头像主体：尺寸 = 屏幕短边 80% -->
@@ -11,6 +11,7 @@
     <view class="stage-glow"></view>
     <bot-avatar
       engine="{{engine}}"
+      definition="{{definition}}"
       shape="{{shape}}"
       expression="{{expression}}"
       state="{{state}}"

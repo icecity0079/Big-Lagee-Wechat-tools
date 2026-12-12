@@ -14,25 +14,25 @@ var seq = 0;
 Component({
   options: { multipleSlots: false },
   properties: {
-    /** 'oba'（Open Bot Avatar）/ 'bloub' / 'cyber'（整屏黑底赛博眼） */
+    /** 'oba' / 'bloub'；cyber 为旧兼容别名，赛博眼请用 definition="cyber" */
     engine: { type: String, value: 'oba' },
     /** 统一状态：idle / thinking / working / waiting / blocked / done / happy / error ... */
     state: { type: String, value: 'idle' },
     /** 'neutral' 或 'happy' */
     mood: { type: String, value: 'neutral' },
-    /** oba：头像 id 或完整定义对象 */
+    /** oba：头像 id 或完整定义对象（含反色赛博眼 "cyber"） */
     definition: { type: null, value: null },
     /** bloub：形状 id，支持 circle/pebble/hexagon 等友好别名 */
     shape: { type: String, value: 'circle' },
     /** bloub：表情 id，支持 neutral/happy/curious 等友好别名 */
     expression: { type: String, value: 'neutral' },
     color: { type: String, value: '#ff6a1a' },
-    /** 眼睛着色。cyber 模式下默认为赛博青 */
+    /** 眼睛着色。赛博眼头像下默认为赛博青 */
     eyeColor: { type: String, value: '#151515' },
     ink: { type: String, value: '#0a0a0c' },
     paper: { type: String, value: '#ffffff' },
     size: { type: Number, value: 96 },
-    /* ---- cyber 模式专属 ---- */
+    /* ---- 赛博眼头像（definition="cyber"）专属 ---- */
     /** 整屏背景色（默认近黑） */
     bg: { type: String, value: '#05070A' },
     /** 两眼合计宽度占画布比例，0..1，默认近全屏 */
@@ -219,18 +219,20 @@ Component({
       if (!this._controller || !this._ctx || !this._canvas) return;
       var out = this._controller.sample(this._elapsed);
       var size = this.data.size || 96;
-      if (out.kind === 'cyber') {
+      var cyberOn = (this.data.engine === 'cyber') ||
+        (this.data.engine === 'oba' && String(this.data.definition) === 'cyber') ||
+        out.avatarStyle === 'cyber';
+      if (cyberOn) {
         var d = this.data;
         cyberRenderer.paintFrame(this._ctx, this._canvas, out.frame, size, {
           dpr: this._dpr,
           time: this._elapsed,
-          eyeColor: (d.engine === 'cyber' && d.eyeColor === '#151515') ? '#00F0FF' : d.eyeColor,
+          eyeColor: d.eyeColor === '#151515' ? '#00F0FF' : d.eyeColor,
           bg: d.bg,
           eyeScale: d.eyeScale,
           spread: d.spread,
           glow: d.glow,
-          tilt: d.tilt,
-          kind: out.baseKind
+          tilt: d.tilt
         });
       } else if (out.kind === 'oba') {
         obaRenderer.paintFrame(this._ctx, this._canvas, out.frame, size, this._dpr);

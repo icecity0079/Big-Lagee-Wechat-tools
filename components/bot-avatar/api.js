@@ -105,6 +105,8 @@ function createOba(options) {
   var animator = obaCore.createAnimator();
   var lastMs = null;
 
+  function isCyber() { return !!(def && def.id === 'cyber'); }
+
   return {
     kind: 'oba',
     sample: function (timeSec) {
@@ -120,7 +122,7 @@ function createOba(options) {
         gaze: step.gaze, motionBlend: step.motionBlend,
         stateAge: step.stateAge, reducedMotion: reduced
       });
-      return { kind: 'oba', frame: frame };
+      return { kind: 'oba', avatarStyle: isCyber() ? 'cyber' : 'normal', frame: frame };
     },
     setState: function (s) { state = normalizeState(s); },
     setMood: function (m) { mood = m === 'happy' ? 'happy' : 'neutral'; },
@@ -193,19 +195,13 @@ function createBloub(options) {
 
 function createController(engine, options) {
   if (engine === 'bloub') return createBloub(options);
-  if (engine === 'cyber') {
-    // 赛博眼：复用 oba 的眼睛驱动（眨眼/笑眼/视线），渲染层换成整屏反色
-    var c = createOba(options);
-    var baseSample = c.sample;
-    c.sample = function (t) {
-      var out = baseSample(t);
-      out.kind = 'cyber';
-      out.baseKind = 'oba';
-      return out;
-    };
-    return c;
+  // 赛博眼是 oba 家族的一个头像（definition="cyber"），不是独立引擎。
+  // engine="cyber" 仅作为旧用法兼容别名：默认把头像设为 cyber。
+  var opts = options || {};
+  if (engine === 'cyber' && !opts.definition) {
+    opts = Object.assign({}, opts, { definition: 'cyber' });
   }
-  return createOba(options);
+  return createOba(opts);
 }
 
 function availableDefinitions() { return obaDefs.ids(); }
