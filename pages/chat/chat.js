@@ -1,27 +1,33 @@
 /**
- * 吉伊通信 // JIYI COMMS
- * 调用 bot-avatar 双引擎组件，以赛博青色在黑底上陈列「所有表情」。
- * - oba 引擎：16 个官方头像定义（book / brain / ... / witch-hat）
- * - bloub 引擎：16 种表情（neutre / attentif / ... / somnolent）
- * 全部使用 still 静态帧模式，避免几十个 canvas 同时跑动画导致卡顿。
+ * 吉伊通信 // JIYI COMMS — 动态循环头像
+ *
+ * 单头像循环播放：
+ *   1. 默认圆形头像（bloub shape = cercle）
+ *   2. 每 5 秒切换一个表情（16 种），表情全部循环完
+ *   3. 继续每 5 秒切换一个状态（17 种），状态全部循环完
+ *   4. 回到表情，如此无限循环
+ *   5. 点击屏幕只切换「头像类型」（8 种形状），不打断上面的循环进度，
+ *      下一格继续用新形状按当前顺序播放
+ *   6. 头像尺寸 = min(屏宽, 屏高) * 0.8（px）
  */
-const CYAN = '#22d3ee'       // 赛博青（身体）
-const CYAN_EYE = '#0b1020'   // 深色眼睛/背景
+const CYAN = '#22d3ee'        // 赛博青（身体/描边）
+const PAPER = '#0b1020'       // 深色底（眼睛/背景）
+const INTERVAL = 5000         // 每格 5 秒
 
-// oba 头像定义 → 中文名
-const OBA_DEFS = [
-  { id: 'book', name: '书' }, { id: 'brain', name: '大脑' },
-  { id: 'bull', name: '牛' }, { id: 'bunny', name: '兔' },
-  { id: 'camera', name: '相机' }, { id: 'cat', name: '猫' },
-  { id: 'cloud', name: '云' }, { id: 'egg', name: '蛋' },
-  { id: 'ghost', name: '幽灵' }, { id: 'magnifier', name: '放大镜' },
-  { id: 'paint-brush', name: '画笔' }, { id: 'palette', name: '调色盘' },
-  { id: 'rocket', name: '火箭' }, { id: 'shield', name: '护盾' },
-  { id: 'star', name: '星' }, { id: 'witch-hat', name: '女巫帽' }
+// 头像类型（形状）——点击屏幕循环切换，默认圆形
+const SHAPES = [
+  { id: 'cercle', name: '圆形' },
+  { id: 'galet', name: '鹅卵石' },
+  { id: 'squircle', name: '圆角方' },
+  { id: 'capsule', name: '胶囊' },
+  { id: 'triangle', name: '三角' },
+  { id: 'hexagone', name: '六边形' },
+  { id: 'nuage', name: '云朵' },
+  { id: 'goutte', name: '水滴' }
 ]
 
-// bloub 16 种表情 → 友好别名（api.js 支持）与中文名
-const BLOUB_EXPR = [
+// 16 种表情（bloub expression，友好别名）
+const EXPRESSIONS = [
   { id: 'neutral', name: '平静' }, { id: 'attentive', name: '专注' },
   { id: 'surprised', name: '惊讶' }, { id: 'excited', name: '兴奋' },
   { id: 'happy', name: '开心' }, { id: 'grin', name: '咧嘴' },
@@ -32,7 +38,7 @@ const BLOUB_EXPR = [
   { id: 'bored', name: '无聊' }, { id: 'sleepy', name: '困倦' }
 ]
 
-// oba 17 种统一状态 → 中文名
+// 17 种统一状态
 const STATES = [
   { id: 'idle', name: '空闲' }, { id: 'thinking', name: '思考' },
   { id: 'working', name: '执行' }, { id: 'waiting', name: '等待' },
@@ -45,32 +51,84 @@ const STATES = [
   { id: 'comet', name: '彗星' }
 ]
 
+// 完整循环序列：表情段（表情变化、状态保持 idle）→ 状态段（状态变化、表情保持 neutral）
+const CYCLE = []
+EXPRESSIONS.forEach(e => CYCLE.push({ phase: 'expr', ...e }))
+STATES.forEach(s => CYCLE.push({ phase: 'state', ...s }))
+
+function pad2(n) { return n < 10 ? '0' + n : '' + n }
+
 Page({
   data: {
-    color: CYAN,
-    eyeColor: CYAN_EYE,
     ink: CYAN,
-    paper: CYAN_EYE,
-    size: 92,
-    obaDefs: OBA_DEFS.map(d => ({ ...d, color: CYAN, eyeColor: CYAN_EYE, size: 92 })),
-    bloubExprs: BLOUB_EXPR.map(e => ({ ...e, ink: CYAN, paper: CYAN_EYE, size: 92 })),
-    states: STATES.map(s => ({ ...s, color: CYAN, eyeColor: CYAN_EYE, size: 88 })),
-    activeSection: 'oba',
-    sections: [
-      { key: 'oba', label: '头像库' },
-      { key: 'bloub', label: '表情' },
-      { key: 'state', label: '状态' }
-    ],
-    status: 'SYSTEM ONLINE · 全表情已加载'
+    paper: PAPER,
+    shape: 'cercle',
+    shapeName: '圆形',
+    expression: 'neutral',
+    state: 'idle',
+    avatarSize: 300,
+    phaseText: 'EXPRESSION // 表情',
+    currentName: '平静',
+    progress: '01 / ' + CYCLE.length,
+    hint: '点击屏幕切换头像类型'
   },
 
-  switchSection(e) {
-    this.setData({ activeSection: e.currentTarget.dataset.key })
+  onLoad() {
+    // 头像尺寸 = min(屏宽, 屏高) * 0.8
+    let w = 375, h = 812
+    try {
+      const info = (wx.getWindowInfo && wx.getWindowInfo()) ||
+        (wx.getSystemInfoSync && wx.getSystemInfoSync()) || {}
+      w = info.windowWidth || w
+      h = info.windowHeight || h
+    } catch (e) {}
+    const size = Math.round(Math.min(w, h) * 0.8)
+    this.setData({ avatarSize: size })
+
+    this._cycleIdx = 0
+    this._shapeIdx = 0
+    this._applyCycle()
   },
 
-  onReady() {
-    // 静态帧组件在 ready 时自绘；此处仅更新状态文字。
-    this.setData({ status: 'SYSTEM ONLINE · 共 ' +
-      (this.data.obaDefs.length + this.data.bloubExprs.length + this.data.states.length) + ' 个表情单元' })
+  onShow() { this._start() },
+  onHide() { this._stop() },
+  onUnload() { this._stop() },
+
+  _start() {
+    this._stop()
+    this._timer = setInterval(() => this._next(), INTERVAL)
+  },
+
+  _stop() {
+    if (this._timer) { clearInterval(this._timer); this._timer = null }
+  },
+
+  // 每 5 秒推进一格，走完整个序列后回到起点
+  _next() {
+    this._cycleIdx = (this._cycleIdx + 1) % CYCLE.length
+    this._applyCycle()
+  },
+
+  // 把当前序列项应用到组件属性（只下发真正变化的字段，避免无谓重绘）
+  _applyCycle() {
+    const item = CYCLE[this._cycleIdx]
+    const isExpr = item.phase === 'expr'
+    const expr = isExpr ? item.id : 'neutral'
+    const state = isExpr ? 'idle' : item.id
+    const patch = {
+      phaseText: isExpr ? 'EXPRESSION // 表情' : 'STATE // 状态',
+      currentName: item.name,
+      progress: pad2(this._cycleIdx + 1) + ' / ' + CYCLE.length
+    }
+    if (expr !== this.data.expression) patch.expression = expr
+    if (state !== this.data.state) patch.state = state
+    this.setData(patch)
+  },
+
+  // 点击屏幕：只切换形状，不动 _cycleIdx / 定时器 —— 循环进度与顺序完全保留
+  onTap() {
+    this._shapeIdx = (this._shapeIdx + 1) % SHAPES.length
+    const sh = SHAPES[this._shapeIdx]
+    this.setData({ shape: sh.id, shapeName: sh.name })
   }
 })

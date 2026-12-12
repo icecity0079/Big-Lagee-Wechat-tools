@@ -2,86 +2,35 @@
   <!-- 顶部固定 HUD 标题 -->
   <view class="hud-top">
     <view class="hud-tag">◎ JIYI // COMMS · 吉伊通信</view>
-    <view class="hud-title">ALL EXPRESSIONS</view>
-    <view class="hud-sub">双引擎表情陈列 · 赛博青 / 黑底</view>
+    <view class="hud-title">LIVE AVATAR</view>
+    <view class="hud-sub">赛博青 / 黑底 · {{shapeName}}</view>
   </view>
 
-  <!-- 分区切换 -->
-  <view class="seg">
-    <view
-      class="seg-item {{activeSection === item.key ? 'active' : ''}}"
-      wx:for="{{sections}}"
-      wx:key="key"
-      bindtap="switchSection"
-      data-key="{{item.key}}"
-    >{{item.label}}</view>
+  <!-- 动态头像主体：尺寸 = 屏幕短边 80% -->
+  <view class="stage">
+    <view class="stage-glow"></view>
+    <bot-avatar
+      engine="bloub"
+      shape="{{shape}}"
+      expression="{{expression}}"
+      state="{{state}}"
+      ink="{{ink}}"
+      paper="{{paper}}"
+      size="{{avatarSize}}"
+      still="{{false}}"
+      fps="{{30}}"
+    />
+    <!-- 全屏透明点击层：点击只切换头像类型，不打断循环 -->
+    <view class="tap-layer" bindtap="onTap"></view>
   </view>
 
-  <!-- OBA：16 个头像定义 -->
-  <view class="section" wx:if="{{activeSection === 'oba'}}">
-    <view class="section-head"><text>OBA ENGINE // 头像库</text><text>{{obaDefs.length}} UNITS</text></view>
-    <view class="grid">
-      <view class="cell" wx:for="{{obaDefs}}" wx:key="id">
-        <view class="avatar-box">
-          <bot-avatar
-            engine="oba"
-            definition="{{item.id}}"
-            state="idle"
-            color="{{item.color}}"
-            eye-color="{{item.eyeColor}}"
-            size="{{item.size}}"
-            still="{{true}}"
-          />
-        </view>
-        <text class="cell-name">{{item.name}}</text>
-        <text class="cell-id">{{item.id}}</text>
-      </view>
-    </view>
+  <!-- 当前循环读数 -->
+  <view class="readout">
+    <view class="readout-phase">{{phaseText}}</view>
+    <view class="readout-name">{{currentName}}</view>
+    <view class="readout-progress">SEQ {{progress}}</view>
   </view>
 
-  <!-- BLOUB：16 种表情 -->
-  <view class="section" wx:if="{{activeSection === 'bloub'}}">
-    <view class="section-head"><text>BLOUB ENGINE // 表情</text><text>{{bloubExprs.length}} UNITS</text></view>
-    <view class="grid">
-      <view class="cell" wx:for="{{bloubExprs}}" wx:key="id">
-        <view class="avatar-box">
-          <bot-avatar
-            engine="bloub"
-            expression="{{item.id}}"
-            shape="cercle"
-            ink="{{item.ink}}"
-            paper="{{item.paper}}"
-            size="{{item.size}}"
-            still="{{true}}"
-          />
-        </view>
-        <text class="cell-name">{{item.name}}</text>
-        <text class="cell-id">{{item.id}}</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- 统一状态：17 种 -->
-  <view class="section" wx:if="{{activeSection === 'state'}}">
-    <view class="section-head"><text>UNIFIED STATE // 状态</text><text>{{states.length}} UNITS</text></view>
-    <view class="grid">
-      <view class="cell" wx:for="{{states}}" wx:key="id">
-        <view class="avatar-box">
-          <bot-avatar
-            engine="oba"
-            definition="cat"
-            state="{{item.id}}"
-            color="{{item.color}}"
-            eye-color="{{item.eyeColor}}"
-            size="{{item.size}}"
-            still="{{true}}"
-          />
-        </view>
-        <text class="cell-name">{{item.name}}</text>
-        <text class="cell-id">{{item.id}}</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="hud-status-line">{{status}}</view>
+  <!-- 底部提示 -->
+  <view class="hud-status-line">{{hint}} · {{shapeName}}</view>
 </view>

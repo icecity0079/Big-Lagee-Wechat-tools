@@ -1,126 +1,114 @@
-/* 吉伊通信 // 黑底赛博青 HUD */
+/* 吉伊通信 // 黑底赛博青 HUD · 单头像动态循环 */
 .chat-page {
-  min-height: 100vh;
+  position: relative;
+  height: 100vh;
   box-sizing: border-box;
-  padding: 24rpx 24rpx 40rpx;
+  padding: 24rpx 24rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
   background:
-    radial-gradient(circle at 50% 0%, rgba(34,211,238,0.10), transparent 55%),
+    radial-gradient(circle at 50% 42%, rgba(34,211,238,0.12), transparent 58%),
     #05070c;
   color: #22d3ee;
   font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
 }
 
 /* 顶部 HUD */
-.hud-top { padding: 12rpx 4rpx 20rpx; }
+.hud-top {
+  width: 100%;
+  flex: 0 0 auto;
+  padding: 4rpx 4rpx 12rpx;
+  text-align: center;
+}
 .hud-tag {
   display: inline-block;
-  font-size: 22rpx;
+  font-size: 20rpx;
   letter-spacing: 2rpx;
   color: #67e8f9;
   border: 1rpx solid rgba(34,211,238,0.45);
   border-radius: 6rpx;
-  padding: 6rpx 14rpx;
+  padding: 4rpx 14rpx;
   background: rgba(34,211,238,0.08);
 }
 .hud-title {
-  margin-top: 18rpx;
-  font-size: 52rpx;
+  margin-top: 10rpx;
+  font-size: 40rpx;
   font-weight: 700;
   letter-spacing: 4rpx;
   color: #22d3ee;
   text-shadow: 0 0 18rpx rgba(34,211,238,0.55);
 }
 .hud-sub {
-  margin-top: 8rpx;
-  font-size: 22rpx;
+  margin-top: 4rpx;
+  font-size: 20rpx;
   color: rgba(103,232,249,0.7);
   letter-spacing: 1rpx;
 }
 
-/* 分区切换 */
-.seg {
-  display: flex;
-  margin: 20rpx 0 28rpx;
-  border: 1rpx solid rgba(34,211,238,0.35);
-  border-radius: 10rpx;
-  overflow: hidden;
-}
-.seg-item {
-  flex: 1;
-  text-align: center;
-  padding: 18rpx 0;
-  font-size: 26rpx;
-  color: rgba(103,232,249,0.75);
-  background: rgba(34,211,238,0.04);
-  border-right: 1rpx solid rgba(34,211,238,0.2);
-}
-.seg-item:last-child { border-right: none; }
-.seg-item.active {
-  color: #05070c;
-  background: #22d3ee;
-  font-weight: 700;
-  box-shadow: 0 0 20rpx rgba(34,211,238,0.5);
-}
-
-/* 分区标题 */
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 22rpx;
-  letter-spacing: 2rpx;
-  color: #67e8f9;
-  padding: 0 4rpx 16rpx;
-  border-bottom: 1rpx solid rgba(34,211,238,0.25);
-  margin-bottom: 20rpx;
-}
-.section-head text:last-child { color: rgba(103,232,249,0.6); }
-
-/* 表情网格 */
-.grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18rpx;
-}
-.cell {
-  width: calc((100% - 36rpx) / 3);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 18rpx 6rpx 14rpx;
-  border: 1rpx solid rgba(34,211,238,0.28);
-  border-radius: 12rpx;
-  background: linear-gradient(160deg, rgba(34,211,238,0.07), rgba(5,7,12,0.4));
-}
-.avatar-box {
-  width: 92px;
-  height: 92px;
+/* 头像舞台：占据剩余空间并居中，尺寸由组件 size 决定 */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.stage-glow {
+  position: absolute;
+  width: 90%;
+  aspect-ratio: 1 / 1;
+  max-width: 720rpx;
   border-radius: 50%;
-  background: #05070c;
-  box-shadow: 0 0 24rpx rgba(34,211,238,0.22) inset;
+  background: radial-gradient(circle, rgba(34,211,238,0.10), transparent 70%);
+  filter: blur(20rpx);
+  pointer-events: none;
 }
-.cell-name {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  color: #a5f3fc;
-  font-weight: 600;
+/* 透明点击层覆盖整个舞台，捕获点击切换形状 */
+.tap-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
 }
-.cell-id {
+
+/* 读数面板 */
+.readout {
+  flex: 0 0 auto;
+  width: 100%;
+  text-align: center;
+  margin-top: 8rpx;
+}
+.readout-phase {
+  font-size: 20rpx;
+  letter-spacing: 3rpx;
+  color: #67e8f9;
+}
+.readout-name {
+  margin-top: 6rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  letter-spacing: 6rpx;
+  color: #22d3ee;
+  text-shadow: 0 0 14rpx rgba(34,211,238,0.5);
+}
+.readout-progress {
   margin-top: 4rpx;
-  font-size: 18rpx;
-  color: rgba(103,232,249,0.5);
+  font-size: 19rpx;
+  color: rgba(103,232,249,0.6);
+  letter-spacing: 2rpx;
 }
 
 /* 底部状态 */
 .hud-status-line {
-  margin-top: 32rpx;
-  padding: 16rpx;
+  flex: 0 0 auto;
+  width: 100%;
+  margin-top: 16rpx;
+  padding: 14rpx 0 0;
   text-align: center;
-  font-size: 20rpx;
+  font-size: 19rpx;
   letter-spacing: 1rpx;
   color: rgba(103,232,249,0.8);
   border-top: 1rpx solid rgba(34,211,238,0.25);
