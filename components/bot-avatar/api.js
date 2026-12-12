@@ -193,6 +193,18 @@ function createBloub(options) {
 
 function createController(engine, options) {
   if (engine === 'bloub') return createBloub(options);
+  if (engine === 'cyber') {
+    // 赛博眼：复用 oba 的眼睛驱动（眨眼/笑眼/视线），渲染层换成整屏反色
+    var c = createOba(options);
+    var baseSample = c.sample;
+    c.sample = function (t) {
+      var out = baseSample(t);
+      out.kind = 'cyber';
+      out.baseKind = 'oba';
+      return out;
+    };
+    return c;
+  }
   return createOba(options);
 }
 

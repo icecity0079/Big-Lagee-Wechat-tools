@@ -3,19 +3,23 @@
   <view class="hud-top">
     <view class="hud-tag">◎ JIYI // COMMS · 吉伊通信</view>
     <view class="hud-title">LIVE AVATAR</view>
-    <view class="hud-sub">赛博青 / 黑底 · {{shapeName}}</view>
+    <view class="hud-sub">赛博青 / 黑底 · 表情 → 状态 → 赛博眼</view>
   </view>
 
   <!-- 动态头像主体：尺寸 = 屏幕短边 80% -->
   <view class="stage">
     <view class="stage-glow"></view>
     <bot-avatar
-      engine="bloub"
+      engine="{{engine}}"
       shape="{{shape}}"
       expression="{{expression}}"
       state="{{state}}"
       ink="{{ink}}"
       paper="{{paper}}"
+      eye-color="#00F0FF"
+      bg="#05070c"
+      eye-scale="{{0.78}}"
+      glow="{{1}}"
       size="{{avatarSize}}"
       still="{{false}}"
       fps="{{30}}"
