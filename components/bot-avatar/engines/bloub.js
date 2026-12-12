@@ -1,0 +1,2372 @@
+/* Auto-bundled from upstream TypeScript sources. See THIRD_PARTY_NOTICES.md. */
+module.exports = (function () {
+"use strict";
+var __mods = Object.create(null);
+function __req(k) { var m = __mods[k]; return m ? m.exports : undefined; }
+__mods["math.js"] = { exports: {} };
+__mods["decor.js"] = { exports: {} };
+__mods["face.js"] = { exports: {} };
+__mods["expressions.js"] = { exports: {} };
+__mods["profiles.js"] = { exports: {} };
+__mods["shape.js"] = { exports: {} };
+__mods["skins.js"] = { exports: {} };
+__mods["states.js"] = { exports: {} };
+__mods["eyefit.js"] = { exports: {} };
+__mods["engine.js"] = { exports: {} };
+__mods["repere.js"] = { exports: {} };
+__mods["__entry.js"] = { exports: {} };
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.r2 = exports.easings = exports.lerp = exports.clamp = exports.TAU = void 0;
+exports.loopNoise = loopNoise;
+exports.createRng = createRng;
+exports.TAU = Math.PI * 2;
+const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+exports.clamp = clamp;
+const lerp = (a, b, t) => a + (b - a) * t;
+exports.lerp = lerp;
+/**
+ * Mesure sur la video : les transitions sont des ease-out exponentiels, sans
+ * depassement du corps. Les seuls effets de ressort sont locaux (le pop de la
+ * pastille de notification, l'ouverture des yeux) et sont ecrits directement
+ * dans l'etat concerne.
+ */
+exports.easings = {
+    easeOutCubic: (t) => 1 - (1 - t) ** 3,
+    easeInOutCubic: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+    easeOutQuint: (t) => 1 - (1 - t) ** 5
+};
+/** Bruit 1D periodique : boucle sans couture sur `period`, utile pour la derive du regard. */
+function loopNoise(t, period, seed = 0) {
+    const p = (t / period) * exports.TAU;
+    return (0.55 * Math.sin(p + seed) +
+        0.3 * Math.sin(2 * p + seed * 1.7 + 1.1) +
+        0.15 * Math.sin(3 * p + seed * 2.3 + 2.4));
+}
+/** PRNG deterministe (mulberry32) : meme sequence a chaque lecture. */
+function createRng(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+/** Arrondi court : divise par ~2 le poids des chaines de path generees a 60 fps. */
+const r2 = (v) => Math.round(v * 100) / 100;
+exports.r2 = r2;
+
+})(__mods["math.js"], __mods["math.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.NOTIF_MARGIN = exports.NOTIF_POP = exports.NOTIF_R = exports.NOTIF_DIST = exports.NOTIF_ANGLE = exports.NOTIF_BLUE = exports.COMET_DOT = exports.COMET_RIBBONS = exports.DOT_PEAK = exports.DOT_R = exports.DOT_X = exports.SWOOSH = exports.RINGS = void 0;
+exports.arcRender = arcRender;
+exports.particles = particles;
+const math_1 = __req("math.js");
+/* ------------------------------------------------------------------ couleurs */
+/**
+ * Les anneaux ne sont pas des couleurs plates : la video montre une roue de
+ * teintes complete a luminosite constante, avec un degrade le long de chaque
+ * trace. Mesure : S 45-62 %, L 50-67 %.
+ */
+function wheel(hue, s = 0.55, l = 0.62) {
+    const h = ((hue % 360) + 360) % 360;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [r, g, b] = h < 60
+        ? [c, x, 0]
+        : h < 120
+            ? [x, c, 0]
+            : h < 180
+                ? [0, c, x]
+                : h < 240
+                    ? [0, x, c]
+                    : h < 300
+                        ? [x, 0, c]
+                        : [c, 0, x];
+    const hex = (v) => Math.round((v + m) * 255)
+        .toString(16)
+        .padStart(2, '0');
+    return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+/**
+ * Projette un cercle 3D incline en orthographique.
+ *
+ * Le cercle vit dans le plan engendre par u (dans l'ecran) et v (qui plonge
+ * dans la profondeur). La composante z sert a couper l'arc en deux : la moitie
+ * arriere est dessinee avant le corps, donc occultee par lui. C'est ce vrai tri
+ * en profondeur qui fait lire les anneaux comme des orbites et pas comme un
+ * dessin plat.
+ */
+function arcRender(seed, t, scale, id, opacity = 1) {
+    const spin = seed.phase + t * seed.speed * math_1.TAU;
+    const cu = Math.cos(seed.tilt);
+    const su = Math.sin(seed.tilt);
+    const kz = Math.sqrt(Math.max(0, 1 - seed.k * seed.k));
+    const N = 64;
+    const span = seed.sweep * math_1.TAU;
+    let front = '';
+    let back = '';
+    let prev = null;
+    for (let i = 0; i <= N; i++) {
+        const th = spin + (i / N) * span;
+        const ct = Math.cos(th);
+        const st = Math.sin(th);
+        // u = (cos tilt, sin tilt, 0) ; v = (-sin tilt * k, cos tilt * k, kz)
+        const x = seed.a * (ct * cu + st * -su * seed.k) + seed.cx;
+        const y = seed.a * (ct * su + st * cu * seed.k) + seed.cy;
+        const z = seed.a * st * kz;
+        const behind = z < 0;
+        const sx = (0, math_1.r2)(x * scale);
+        const sy = (0, math_1.r2)(y * scale);
+        const cmd = behind !== prev ? 'M' : 'L';
+        if (behind)
+            back += `${cmd}${sx} ${sy}`;
+        else
+            front += `${cmd}${sx} ${sy}`;
+        prev = behind;
+    }
+    const gx = Math.cos(seed.tilt) * seed.a * scale;
+    const gy = Math.sin(seed.tilt) * seed.a * scale;
+    return {
+        id,
+        front,
+        back,
+        width: seed.width * scale,
+        opacity,
+        grad: {
+            x1: (0, math_1.r2)(seed.cx * scale - gx),
+            y1: (0, math_1.r2)(seed.cy * scale - gy),
+            x2: (0, math_1.r2)(seed.cx * scale + gx),
+            y2: (0, math_1.r2)(seed.cy * scale + gy),
+            stops: [wheel(seed.hue), wheel(seed.hue + seed.hueSpan * 0.5), wheel(seed.hue + seed.hueSpan)]
+        }
+    };
+}
+/* ---------------------------------------------------------------- anneaux */
+const RING_RNG = (0, math_1.createRng)(0xa11ce);
+/**
+ * 6 anneaux, demi-grand axe 1.30-1.40 (donc nettement plus grands que la
+ * boule), aplatissement toujours <= 0.45, epaisseur 0.055, ~3.3 tours/s.
+ */
+exports.RINGS = Array.from({ length: 6 }, (_, i) => ({
+    a: 1.3 + RING_RNG() * 0.1,
+    k: 0.05 + RING_RNG() * 0.4,
+    tilt: (i / 6) * Math.PI + RING_RNG() * 0.5,
+    speed: 3 + RING_RNG() * 0.7,
+    phase: RING_RNG() * math_1.TAU,
+    sweep: 0.6 + RING_RNG() * 0.25,
+    hue: (i * 360) / 6 + RING_RNG() * 30,
+    hueSpan: 60 + RING_RNG() * 60,
+    width: 0.05 + RING_RNG() * 0.012,
+    cx: 0,
+    cy: 0.1
+}));
+/**
+ * Bouquet d'arcs emboites qui balaie le triangle juste avant les orbites.
+ * Vus quasiment par la tranche (d'ou la forme en epingle a cheveux), rmax 1.37.
+ */
+exports.SWOOSH = Array.from({ length: 4 }, (_, i) => ({
+    a: 0.78 + i * 0.2,
+    k: 0.05 + i * 0.02,
+    tilt: -0.62 + i * 0.05,
+    speed: 0.3,
+    phase: 0.06 * i,
+    sweep: 0.4,
+    hue: 95 + i * 62,
+    hueSpan: 100,
+    width: 0.05,
+    cx: 0,
+    cy: -0.12
+}));
+/* ------------------------------------------------------------- 3 points */
+/** x mesures : -0.557 / -0.013 / +0.532, y = 0. */
+exports.DOT_X = [-0.557, -0.013, 0.532];
+exports.DOT_R = 0.165;
+exports.DOT_PEAK = 1.25;
+/* ------------------------------------------------------------ particules */
+const P_RNG = (0, math_1.createRng)(0xbeef);
+/** 5 particules, une nouvelle toutes les 0.2 s, duree de vie 0.55 s. */
+const PARTICLES = Array.from({ length: 5 }, (_, i) => ({
+    birth: i * 0.2,
+    angle: P_RNG() * math_1.TAU,
+    rho: 0.58 + P_RNG() * 0.18
+}));
+/**
+ * Les particules ne partent pas en ligne droite : elles spiralent vers le
+ * centre (rayon x0.75 par frame, angle +100 deg/s) en grossissant, et passent
+ * derriere le noyau ou elles sont avalees.
+ */
+function particles(t, scale) {
+    const out = [];
+    for (const p of PARTICLES) {
+        const u = t - p.birth;
+        if (u < 0 || u > 0.62)
+            continue;
+        const rho = p.rho * Math.pow(0.75, u * 10);
+        const a = p.angle + (u * 100 * Math.PI) / 180;
+        out.push({
+            x: Math.cos(a) * rho * scale,
+            y: Math.sin(a) * rho * scale,
+            r: (0.04 + 0.028 * (0, math_1.clamp)(u / 0.55)) * scale,
+            depth: (0, math_1.clamp)(1 - rho / 0.8),
+            opacity: (0, math_1.clamp)(u / 0.06) * (0, math_1.clamp)((0.62 - u) / 0.08)
+        });
+    }
+    return out;
+}
+/* ------------------------------------------------------------------ comete */
+/**
+ * Contrairement a l'intuition, le point ne traverse pas l'ecran : il reste au
+ * centre et c'est la trainee qui l'orbite. Ellipse a = 0.85, b = 0.15,
+ * grand axe incline de +34deg, 4 rubans, ~210 deg/s.
+ */
+const COMET_RNG = (0, math_1.createRng)(0xc0e7);
+exports.COMET_RIBBONS = Array.from({ length: 4 }, (_, i) => {
+    const d = i - 1.5;
+    return {
+        a: 0.85 * (1 + d * 0.03),
+        // meme aplatissement a +-5 % pres : les rubans forment un faisceau serre
+        k: (0.15 / 0.85) * (1 + d * 0.16),
+        tilt: (34 * Math.PI) / 180 + d * 0.035,
+        speed: 210 / 360,
+        // dephasage mesure : 10 a 20 degres entre rubans, pas davantage
+        phase: -i * 0.045 + COMET_RNG() * 0.012,
+        sweep: 0.34,
+        hue: i * 85 + COMET_RNG() * 20,
+        hueSpan: 80,
+        width: 0.095,
+        cx: 0,
+        cy: 0
+    };
+});
+/** Rayon du point de la comete, mesure a 0.129. */
+exports.COMET_DOT = 0.129;
+/* --------------------------------------------------- pastille notification */
+/** Bleu releve au pixel. */
+exports.NOTIF_BLUE = '#2496e8';
+/** La pastille est posee exactement sur la circonference, a -42deg. */
+exports.NOTIF_ANGLE = -42;
+exports.NOTIF_DIST = 1.003;
+/** Rayon au repos ; le pop culmine 14 % au-dessus. */
+exports.NOTIF_R = 0.15;
+exports.NOTIF_POP = 1.14;
+/**
+ * L'encoche est un disque concentrique a la pastille, soustrait du corps.
+ * La marge est constante (0.054 R) et suit l'echelle du corps.
+ */
+exports.NOTIF_MARGIN = 0.054;
+
+})(__mods["decor.js"], __mods["decor.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.REST_GAZE = exports.EYE_H = exports.EYE_W = exports.EYE_SPLIT = void 0;
+exports.eyePoses = eyePoses;
+exports.liveliness = liveliness;
+exports.blinkScale = blinkScale;
+const math_1 = __req("math.js");
+/** Demi-ecart des yeux sur la sphere, en degres (separation totale ~31deg). */
+exports.EYE_SPLIT = 15.46;
+/** Taille de l'oeil au repos, en unites de rayon de boule. */
+exports.EYE_W = 0.186;
+exports.EYE_H = 0.412;
+/** Orientation de tete au repos, ajustee sur les frames de reference. */
+exports.REST_GAZE = { yaw: 28.49, pitch: 28.62, roll: -13 };
+const deg = (d) => (d * Math.PI) / 180;
+/** Fait tourner deux vecteurs d'un repere orthonorme dans leur plan commun. */
+function spin(u, v, angle) {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return [
+        [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s],
+        [v[0] * c - u[0] * s, v[1] * c - u[1] * s, v[2] * c - u[2] * s]
+    ];
+}
+/**
+ * Repere de la tete puis des deux yeux.
+ * Repere ecran : x a droite, y vers le bas, z vers le spectateur.
+ * L'indice 0 est l'oeil interieur, l'indice 1 l'oeil exterieur.
+ */
+function eyePoses(gaze, scale, split = exports.EYE_SPLIT) {
+    let f = [0, 0, 1];
+    let right = [1, 0, 0];
+    let down = [0, 1, 0];
+    [f, right] = spin(f, right, deg(gaze.yaw));
+    [down, f] = spin(down, f, deg(gaze.pitch));
+    [right, down] = spin(right, down, deg(gaze.roll));
+    const build = (side) => {
+        const [ef, er] = spin(f, right, deg(split * side));
+        return {
+            x: ef[0] * scale,
+            y: ef[1] * scale,
+            a: er[0],
+            b: er[1],
+            c: down[0],
+            d: down[1],
+            depth: ef[2]
+        };
+    };
+    return [build(-1), build(1)];
+}
+const BLINK_RNG = (0, math_1.createRng)(0x5eed);
+/** Calendrier de clignements pre-tire : deterministe et sans etat. */
+const BLINKS = (() => {
+    const out = [];
+    let t = 1.4;
+    while (t < 900) {
+        out.push(t);
+        // 1.9 a 4.6 s entre deux clignements, plus un double clignement parfois
+        t += 1.9 + BLINK_RNG() * 2.7;
+        if (BLINK_RNG() < 0.18) {
+            out.push(t);
+            t += 0.24;
+        }
+    }
+    return out;
+})();
+/** Mesure : 1 a 2 frames a 10 fps. */
+const BLINK_DUR = 0.18;
+function blinkLid(t) {
+    for (let i = 0; i < BLINKS.length; i++) {
+        const start = BLINKS[i];
+        if (t < start)
+            break;
+        const k = (t - start) / BLINK_DUR;
+        if (k >= 0 && k <= 1) {
+            // fermeture rapide, reouverture un peu plus lente
+            return k < 0.45 ? 1 - k / 0.45 : (k - 0.45) / 0.55;
+        }
+    }
+    return 1;
+}
+function liveliness(t, opt = {}) {
+    const { wander = 1, blink = true, float = true } = opt;
+    // Periodes premieres entre elles : la derive ne se repete jamais a l'oeil.
+    return {
+        dYaw: ((0, math_1.loopNoise)(t, 11.3, 0.4) * 5.5 + (0, math_1.loopNoise)(t, 3.7, 2.1) * 1.6) * wander,
+        dPitch: ((0, math_1.loopNoise)(t, 9.1, 1.3) * 4.2 + (0, math_1.loopNoise)(t, 4.3, 0.7) * 1.3) * wander,
+        dRoll: (0, math_1.loopNoise)(t, 13.7, 3.2) * 2.2 * wander,
+        lid: blink ? blinkLid(t) : 1,
+        // Au repos la video est quasiment immobile (centre stable a +-0.003, rayon
+        // constant) : toute la vie passe par le regard et les clignements. On garde
+        // juste de quoi ne pas figer completement l'image.
+        driftX: float ? (0, math_1.loopNoise)(t, 7.9, 1.9) * 0.006 : 0,
+        driftY: float ? (0, math_1.loopNoise)(t, 5.3, 0.3) * 0.007 : 0,
+        // La largeur est constante, seule la hauteur respire tres legerement.
+        breath: float ? 1 + Math.sin((t / 3.4) * Math.PI * 2) * 0.005 : 1
+    };
+}
+/**
+ * Le clignement est un ecrasement VERTICAL en repere ecran autour du centre de
+ * l'oeil (mesure : la largeur de bbox est conservee, la hauteur tombe a ~0.35),
+ * pas un retrecissement le long de l'axe incline de la gelule. On le compose
+ * donc apres la matrice tangente, en n'affectant que les sorties en y.
+ */
+function blinkScale(lid) {
+    return 0.06 + 0.94 * (0, math_1.clamp)(lid);
+}
+
+})(__mods["face.js"], __mods["face.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DEFAULT_EXPRESSION = exports.EXPRESSION_BY_ID = exports.EXPRESSIONS = void 0;
+exports.blendExpression = blendExpression;
+const face_1 = __req("face.js");
+const math_1 = __req("math.js");
+/** `tilt` en degrés, positif = le haut de la gélule part vers la droite. */
+const eye = (w, h, tilt = 0, open = 1) => ({ w, h, tilt, open });
+/** Les deux yeux identiques, inclinaisons en miroir si `tilt` est fourni. */
+const pair = (w, h, tilt = 0, open = 1) => [
+    eye(w, h, tilt, open),
+    eye(w, h, -tilt, open)
+];
+exports.EXPRESSIONS = [
+    {
+        // la pose relevée image par image sur la vidéo de référence
+        id: 'neutre',
+        gaze: { ...face_1.REST_GAZE },
+        split: face_1.EYE_SPLIT,
+        eyes: [eye(face_1.EYE_W, face_1.EYE_H), eye(face_1.EYE_W, face_1.EYE_H)]
+    },
+    {
+        id: 'attentif',
+        gaze: { yaw: 4, pitch: 5, roll: -4 },
+        split: 16,
+        eyes: pair(0.21, 0.44)
+    },
+    {
+        id: 'surpris',
+        gaze: { yaw: 3, pitch: -3, roll: 0 },
+        split: 19,
+        eyes: pair(0.45, 0.47)
+    },
+    {
+        id: 'excite',
+        gaze: { yaw: 6, pitch: -14, roll: 0 },
+        split: 19.5,
+        eyes: pair(0.4, 0.56, -10)
+    },
+    {
+        // yeux plissés en arc : les hauts convergent légèrement
+        id: 'heureux',
+        gaze: { yaw: 5, pitch: 9, roll: 0 },
+        split: 17,
+        eyes: pair(0.27, 0.17, 14)
+    },
+    {
+        id: 'hilare',
+        gaze: { yaw: 4, pitch: 14, roll: 0 },
+        split: 18,
+        eyes: pair(0.34, 0.13, 20)
+    },
+    {
+        // hauts des yeux qui convergent fort vers le centre + yeux étrécis
+        id: 'colere',
+        gaze: { yaw: 3, pitch: 7, roll: 0 },
+        split: 17,
+        eyes: pair(0.34, 0.15, 30)
+    },
+    {
+        // l'inverse : les hauts divergent, et le regard tombe
+        id: 'triste',
+        gaze: { yaw: 3, pitch: -13, roll: 0 },
+        split: 16,
+        eyes: pair(0.22, 0.4, -28)
+    },
+    {
+        id: 'effraye',
+        gaze: { yaw: 2, pitch: -20, roll: 0 },
+        split: 20.5,
+        eyes: pair(0.4, 0.6)
+    },
+    {
+        // un œil franchement plus fermé que l'autre
+        id: 'mefiant',
+        gaze: { yaw: 12, pitch: 6, roll: -6 },
+        split: 16,
+        eyes: [eye(0.21, 0.4), eye(0.22, 0.15)]
+    },
+    {
+        // asymétrique sur les deux axes : tailles ET inclinaisons dépareillées.
+        // L'œil plissé est volontairement plat (rapport 1,6) : à un rapport proche
+        // de 1 il serait rond, et son inclinaison ne se verrait pas.
+        id: 'confus',
+        gaze: { yaw: -14, pitch: 3, roll: 8 },
+        split: 16.5,
+        eyes: [eye(0.2, 0.44, -18), eye(0.28, 0.17, 14)]
+    },
+    {
+        // la tête penche : c'est le roulis qui porte la curiosité
+        id: 'curieux',
+        gaze: { yaw: 16, pitch: -9, roll: -15 },
+        split: 16.5,
+        eyes: [eye(0.24, 0.46, -8), eye(0.2, 0.38, -8)]
+    },
+    {
+        id: 'fier',
+        gaze: { yaw: 5, pitch: 17, roll: 0 },
+        split: 17,
+        eyes: pair(0.3, 0.15, 18)
+    },
+    {
+        id: 'timide',
+        gaze: { yaw: -19, pitch: -14, roll: -7 },
+        split: 14,
+        eyes: pair(0.17, 0.3)
+    },
+    {
+        // fentes horizontales et regard qui part sur le côté
+        id: 'blase',
+        gaze: { yaw: -22, pitch: 2, roll: 0 },
+        split: 16,
+        eyes: pair(0.3, 0.12)
+    },
+    {
+        // paupières à moitié tombées : on passe par `open`, donc l'écrasement
+        // vertical à l'écran, le même mécanisme que le clignement
+        id: 'somnolent',
+        gaze: { yaw: 6, pitch: -9, roll: -3 },
+        split: 16,
+        eyes: pair(0.2, 0.42, 0, 0.42)
+    }
+];
+exports.EXPRESSION_BY_ID = new Map(exports.EXPRESSIONS.map((e) => [e.id, e]));
+exports.DEFAULT_EXPRESSION = 'neutre';
+const lerpEyeCfg = (a, b, t) => { var _a, _b; return ({
+    w: (0, math_1.lerp)(a.w, b.w, t),
+    h: (0, math_1.lerp)(a.h, b.h, t),
+    tilt: (0, math_1.lerp)((_a = a.tilt) !== null && _a !== void 0 ? _a : 0, (_b = b.tilt) !== null && _b !== void 0 ? _b : 0, t),
+    open: (0, math_1.lerp)(a.open, b.open, t)
+}); };
+/** Interpolation de deux expressions : le changement se fait en glissant. */
+function blendExpression(a, b, t) {
+    return {
+        id: b.id,
+        gaze: {
+            yaw: (0, math_1.lerp)(a.gaze.yaw, b.gaze.yaw, t),
+            pitch: (0, math_1.lerp)(a.gaze.pitch, b.gaze.pitch, t),
+            roll: (0, math_1.lerp)(a.gaze.roll, b.gaze.roll, t)
+        },
+        split: (0, math_1.lerp)(a.split, b.split, t),
+        eyes: [lerpEyeCfg(a.eyes[0], b.eyes[0], t), lerpEyeCfg(a.eyes[1], b.eyes[1], t)]
+    };
+}
+
+})(__mods["expressions.js"], __mods["expressions.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+// Profils radiaux r(theta) releves au pixel sur la video de reference.
+// theta = 0 pointe vers la droite et croit dans le sens horaire (y vers le bas).
+// Unite : rayon de la boule au repos = 1.
+//
+// Genere par tools/extract-profiles.py — ne pas editer a la main.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PROFILES = exports.PROFILE_SAMPLES = void 0;
+exports.PROFILE_SAMPLES = 64;
+exports.PROFILES = {
+    // oeuf : meme hauteur que la boule, retreci en largeur
+    // image 164, empreinte mesuree 1.647 x 2.000
+    egg: [0.8369, 0.8424, 0.8497, 0.8585, 0.8674, 0.8775, 0.8878, 0.8983, 0.9089, 0.9185, 0.9288, 0.9374, 0.9445, 0.9504, 0.9543, 0.9559, 0.9555, 0.9519, 0.9466, 0.9389, 0.9302, 0.9193, 0.9085, 0.8969, 0.8852, 0.8734, 0.8625, 0.8513, 0.8411, 0.8325, 0.8243, 0.8179, 0.8137, 0.8112, 0.8102, 0.8128, 0.8178, 0.8262, 0.8374, 0.8518, 0.8702, 0.8922, 0.9169, 0.9446, 0.9741, 1.0023, 1.0267, 1.0433, 1.0481, 1.0393, 1.0216, 0.9970, 0.9697, 0.9418, 0.9169, 0.8949, 0.8760, 0.8604, 0.8490, 0.8394, 0.8337, 0.8314, 0.8305, 0.8326],
+    // hexagone pointe en haut, coins tres arrondis
+    // image 174, empreinte mesuree 1.826 x 2.011
+    hexagon: [0.9210, 0.9282, 0.9441, 0.9706, 0.9984, 1.0059, 0.9896, 0.9562, 0.9290, 0.9124, 0.9047, 0.9058, 0.9157, 0.9349, 0.9642, 0.9873, 0.9882, 0.9665, 0.9336, 0.9105, 0.8968, 0.8918, 0.8955, 0.9080, 0.9293, 0.9611, 0.9820, 0.9812, 0.9590, 0.9282, 0.9089, 0.8978, 0.8964, 0.9026, 0.9189, 0.9439, 0.9778, 0.9990, 0.9964, 0.9713, 0.9439, 0.9274, 0.9196, 0.9206, 0.9308, 0.9502, 0.9799, 1.0121, 1.0226, 1.0071, 0.9752, 0.9510, 0.9366, 0.9316, 0.9351, 0.9485, 0.9711, 1.0026, 1.0213, 1.0155, 0.9863, 0.9547, 0.9347, 0.9232],
+    // triangle pointe en haut, coins tres arrondis
+    // image 190, empreinte mesuree 1.995 x 1.884
+    triangle: [0.7819, 0.8211, 0.8747, 0.9440, 1.0223, 1.0960, 1.1401, 1.1340, 1.0808, 1.0047, 0.9265, 0.8603, 0.8104, 0.7730, 0.7450, 0.7273, 0.7151, 0.7118, 0.7148, 0.7245, 0.7427, 0.7680, 0.8037, 0.8518, 0.9148, 0.9876, 1.0583, 1.1073, 1.1109, 1.0667, 0.9940, 0.9164, 0.8482, 0.7948, 0.7555, 0.7261, 0.7056, 0.6925, 0.6859, 0.6869, 0.6938, 0.7084, 0.7305, 0.7615, 0.8040, 0.8595, 0.9311, 1.0092, 1.0791, 1.1171, 1.1054, 1.0501, 0.9779, 0.9050, 0.8450, 0.7990, 0.7656, 0.7413, 0.7258, 0.7160, 0.7146, 0.7204, 0.7330, 0.7528],
+};
+
+})(__mods["profiles.js"], __mods["profiles.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.silhouette = silhouette;
+exports.circle = circle;
+exports.blend = blend;
+exports.toPoints = toPoints;
+exports.closedPath = closedPath;
+exports.profileFromPolygon = profileFromPolygon;
+exports.hullOfCircles = hullOfCircles;
+exports.radiusAtAngle = radiusAtAngle;
+exports.superellipseProfile = superellipseProfile;
+exports.unionOfCirclesProfile = unionOfCirclesProfile;
+exports.regularPolygonProfile = regularPolygonProfile;
+exports.polyPath = polyPath;
+exports.capsulePath = capsulePath;
+const math_1 = __req("math.js");
+const profiles_1 = __req("profiles.js");
+const ANGLES = Array.from({ length: profiles_1.PROFILE_SAMPLES }, (_, i) => (i / profiles_1.PROFILE_SAMPLES) * math_1.TAU);
+const COS = ANGLES.map(Math.cos);
+const SIN = ANGLES.map(Math.sin);
+function silhouette(name, pose = {}) {
+    return {
+        radii: [...profiles_1.PROFILES[name]],
+        rot: 0,
+        cx: 0,
+        cy: 0,
+        sx: 1,
+        sy: 1,
+        ...pose
+    };
+}
+/** Cercle parfait : sert de base neutre (point, bulle, cible de fondu). */
+function circle(radius, pose = {}) {
+    return {
+        radii: new Array(profiles_1.PROFILE_SAMPLES).fill(radius),
+        rot: 0,
+        cx: 0,
+        cy: 0,
+        sx: 1,
+        sy: 1,
+        ...pose
+    };
+}
+/** Interpolation de deux silhouettes. `out` est reutilise pour eviter d'allouer a 60 fps. */
+function blend(a, b, t, out) {
+    var _a, _b;
+    const dst = out !== null && out !== void 0 ? out : { radii: new Array(profiles_1.PROFILE_SAMPLES), rot: 0, cx: 0, cy: 0, sx: 1, sy: 1 };
+    for (let i = 0; i < profiles_1.PROFILE_SAMPLES; i++) {
+        dst.radii[i] = (0, math_1.lerp)((_a = a.radii[i]) !== null && _a !== void 0 ? _a : 1, (_b = b.radii[i]) !== null && _b !== void 0 ? _b : 1, t);
+    }
+    // Rotation par le chemin le plus court : evite de faire un tour complet
+    // quand on passe par exemple de +170deg a -170deg.
+    let dRot = b.rot - a.rot;
+    while (dRot > Math.PI)
+        dRot -= math_1.TAU;
+    while (dRot < -Math.PI)
+        dRot += math_1.TAU;
+    dst.rot = a.rot + dRot * t;
+    dst.cx = (0, math_1.lerp)(a.cx, b.cx, t);
+    dst.cy = (0, math_1.lerp)(a.cy, b.cy, t);
+    dst.sx = (0, math_1.lerp)(a.sx, b.sx, t);
+    dst.sy = (0, math_1.lerp)(a.sy, b.sy, t);
+    return dst;
+}
+/** Projette la silhouette en points ecran. `scale` = rayon de la boule en unites de viewBox. */
+function toPoints(s, scale, out = []) {
+    var _a, _b, _c, _d;
+    const cr = Math.cos(s.rot);
+    const sr = Math.sin(s.rot);
+    for (let i = 0; i < profiles_1.PROFILE_SAMPLES; i++) {
+        const r = (_a = s.radii[i]) !== null && _a !== void 0 ? _a : 1;
+        const x = r * ((_b = COS[i]) !== null && _b !== void 0 ? _b : 0);
+        const y = r * ((_c = SIN[i]) !== null && _c !== void 0 ? _c : 0);
+        // rotation puis squash en repere ecran, puis translation
+        const rx = x * cr - y * sr;
+        const ry = x * sr + y * cr;
+        const p = (_d = out[i]) !== null && _d !== void 0 ? _d : { x: 0, y: 0 };
+        p.x = (rx * s.sx + s.cx) * scale;
+        p.y = (ry * s.sy + s.cy) * scale;
+        out[i] = p;
+    }
+    out.length = profiles_1.PROFILE_SAMPLES;
+    return out;
+}
+/**
+ * Polyligne fermee -> cubiques Catmull-Rom.
+ *
+ * Avec 64 points les tangentes centrees suffisent largement : le contour est
+ * lisse au pixel pres meme affiche en 600 px, et la chaine reste courte.
+ */
+function closedPath(pts, tension = 1 / 6) {
+    const n = pts.length;
+    if (n < 3)
+        return '';
+    const first = pts[0];
+    let d = `M${(0, math_1.r2)(first.x)} ${(0, math_1.r2)(first.y)}`;
+    for (let i = 0; i < n; i++) {
+        const p0 = pts[(i - 1 + n) % n];
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % n];
+        const p3 = pts[(i + 2) % n];
+        const c1x = p1.x + (p2.x - p0.x) * tension;
+        const c1y = p1.y + (p2.y - p0.y) * tension;
+        const c2x = p2.x - (p3.x - p1.x) * tension;
+        const c2y = p2.y - (p3.y - p1.y) * tension;
+        d += `C${(0, math_1.r2)(c1x)} ${(0, math_1.r2)(c1y)} ${(0, math_1.r2)(c2x)} ${(0, math_1.r2)(c2y)} ${(0, math_1.r2)(p2.x)} ${(0, math_1.r2)(p2.y)}`;
+    }
+    return `${d}Z`;
+}
+/**
+ * Polygone quelconque -> profil radial, par lancer de rayon depuis `center`.
+ *
+ * Sert a fabriquer les formes qui ne s'expriment pas naturellement en r(theta)
+ * (la barre tronconique du "!"). Calcule une seule fois au chargement, jamais
+ * dans la boucle de rendu.
+ */
+function profileFromPolygon(poly, cx, cy) {
+    var _a, _b;
+    const radii = new Array(profiles_1.PROFILE_SAMPLES).fill(0);
+    const n = poly.length;
+    for (let k = 0; k < profiles_1.PROFILE_SAMPLES; k++) {
+        const dx = (_a = COS[k]) !== null && _a !== void 0 ? _a : 0;
+        const dy = (_b = SIN[k]) !== null && _b !== void 0 ? _b : 0;
+        let best = 0;
+        for (let i = 0; i < n; i++) {
+            const a = poly[i];
+            const b = poly[(i + 1) % n];
+            const ex = b.x - a.x;
+            const ey = b.y - a.y;
+            const den = dx * ey - dy * ex;
+            if (Math.abs(den) < 1e-9)
+                continue;
+            const px = a.x - cx;
+            const py = a.y - cy;
+            const t = (px * ey - py * ex) / den; // distance le long du rayon
+            const u = (px * dy - py * dx) / den; // position sur le segment
+            if (t > best && u >= 0 && u <= 1)
+                best = t;
+        }
+        radii[k] = best;
+    }
+    return radii;
+}
+/** Enveloppe convexe de deux cercles : la barre tronconique du "!" vertical. */
+function hullOfCircles(x1, y1, r1, x2, y2, r2v, steps = 96) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy) || 1e-6;
+    // angle des tangentes externes communes
+    const base = Math.atan2(dy, dx);
+    const spread = Math.acos(Math.max(-1, Math.min(1, (r1 - r2v) / dist)));
+    const pts = [];
+    // arc du grand cercle
+    for (let i = 0; i <= steps / 2; i++) {
+        const a = base + spread + ((math_1.TAU - 2 * spread) * i) / (steps / 2);
+        pts.push({ x: x1 + Math.cos(a) * r1, y: y1 + Math.sin(a) * r1 });
+    }
+    // arc du petit cercle
+    for (let i = 0; i <= steps / 2; i++) {
+        const a = base - spread + ((2 * spread) * i) / (steps / 2);
+        pts.push({ x: x2 + Math.cos(a) * r2v, y: y2 + Math.sin(a) * r2v });
+    }
+    return pts;
+}
+/**
+ * Rayon du profil dans une direction quelconque, par interpolation entre les
+ * deux echantillons voisins.
+ *
+ * Sert a recaler ce qui est pose "sur" le corps (les yeux, la pastille de
+ * notification) quand la silhouette n'est plus un cercle : sans ca, un oeil
+ * place a 0.62 rayon sort d'une forme dont le bord est a 0.55 dans cette
+ * direction, et le masque le rogne.
+ */
+function radiusAtAngle(radii, angle) {
+    var _a, _b;
+    const n = radii.length;
+    const t = ((((angle / math_1.TAU) % 1) + 1) % 1) * n;
+    const i = Math.floor(t);
+    return (0, math_1.lerp)((_a = radii[i % n]) !== null && _a !== void 0 ? _a : 1, (_b = radii[(i + 1) % n]) !== null && _b !== void 0 ? _b : 1, t - i);
+}
+/**
+ * Superellipse : |x/sx|^n + |y/sy|^n = 1.
+ * n = 2 donne une ellipse, n ~ 4 le squircle du personnalisateur.
+ */
+function superellipseProfile(n, sx = 1, sy = 1) {
+    return ANGLES.map((_, i) => {
+        var _a, _b;
+        const c = Math.abs(((_a = COS[i]) !== null && _a !== void 0 ? _a : 0) / sx) ** n;
+        const s = Math.abs(((_b = SIN[i]) !== null && _b !== void 0 ? _b : 0) / sy) ** n;
+        return (c + s) ** (-1 / n);
+    });
+}
+/**
+ * Profil radial de l'UNION de disques : r(theta) = la plus lointaine des
+ * intersections rayon/cercle. Exact tant que l'origine est dans l'union — c'est
+ * ce qui donne les bosses du nuage sans booleen de path.
+ */
+function unionOfCirclesProfile(circles) {
+    var _a, _b;
+    const out = new Array(profiles_1.PROFILE_SAMPLES).fill(0);
+    for (let i = 0; i < profiles_1.PROFILE_SAMPLES; i++) {
+        const dx = (_a = COS[i]) !== null && _a !== void 0 ? _a : 0;
+        const dy = (_b = SIN[i]) !== null && _b !== void 0 ? _b : 0;
+        let best = 0;
+        for (const c of circles) {
+            const b = dx * c.x + dy * c.y;
+            const disc = b * b - (c.x * c.x + c.y * c.y - c.r * c.r);
+            if (disc < 0)
+                continue;
+            const t = b + Math.sqrt(disc);
+            if (t > best)
+                best = t;
+        }
+        out[i] = best;
+    }
+    return out;
+}
+/**
+ * Polygone a coins arrondis, par somme de Minkowski avec un disque : chaque
+ * arete est poussee de `rc` vers l'exterieur, chaque sommet devient un arc de
+ * rayon `rc`. Les sommets sont donc a poser au rayon voulu MOINS rc.
+ * Attend un polygone en sens horaire (repere ecran, y vers le bas).
+ */
+function roundedPolygon(verts, rc, arcSteps = 10) {
+    const n = verts.length;
+    const out = [];
+    const normal = (a, b) => {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        // sens horaire + y vers le bas : la normale sortante est (dy, -dx)
+        return Math.atan2(-dx / len, dy / len);
+    };
+    for (let i = 0; i < n; i++) {
+        const prev = verts[(i - 1 + n) % n];
+        const cur = verts[i];
+        const next = verts[(i + 1) % n];
+        const a0 = normal(prev, cur);
+        const a1 = normal(cur, next);
+        let d = a1 - a0;
+        while (d > Math.PI)
+            d -= math_1.TAU;
+        while (d < -Math.PI)
+            d += math_1.TAU;
+        for (let k = 0; k <= arcSteps; k++) {
+            const a = a0 + (d * k) / arcSteps;
+            out.push({ x: cur.x + Math.cos(a) * rc, y: cur.y + Math.sin(a) * rc });
+        }
+    }
+    return out;
+}
+/** Polygone regulier a coins arrondis, inscrit dans `radius`. */
+function regularPolygonProfile(sides, radius, rc, rotationDeg = 0) {
+    const rot = (rotationDeg * Math.PI) / 180;
+    const verts = Array.from({ length: sides }, (_, i) => {
+        // sens horaire a l'ecran : theta croissant avec y vers le bas
+        const a = rot + (i / sides) * math_1.TAU;
+        return { x: Math.cos(a) * (radius - rc), y: Math.sin(a) * (radius - rc) };
+    });
+    return profileFromPolygon(roundedPolygon(verts, rc), 0, 0);
+}
+/** Polyligne fermee exacte : garde les segments droits (contrairement a closedPath). */
+function polyPath(pts, scale = 1) {
+    if (pts.length < 3)
+        return '';
+    let d = '';
+    for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        d += `${i === 0 ? 'M' : 'L'}${(0, math_1.r2)(p.x * scale)} ${(0, math_1.r2)(p.y * scale)}`;
+    }
+    return `${d}Z`;
+}
+/** Capsule (stade) centree sur l'origine : la forme exacte des yeux du bot. */
+function capsulePath(w, h) {
+    const hw = Math.max(w, 0.01) / 2;
+    const hh = Math.max(h, 0.01) / 2;
+    const r = Math.min(hw, hh);
+    return (`M${(0, math_1.r2)(-hw)} ${(0, math_1.r2)(-hh + r)}` +
+        `A${(0, math_1.r2)(r)} ${(0, math_1.r2)(r)} 0 0 1 ${(0, math_1.r2)(-hw + r)} ${(0, math_1.r2)(-hh)}` +
+        `L${(0, math_1.r2)(hw - r)} ${(0, math_1.r2)(-hh)}` +
+        `A${(0, math_1.r2)(r)} ${(0, math_1.r2)(r)} 0 0 1 ${(0, math_1.r2)(hw)} ${(0, math_1.r2)(-hh + r)}` +
+        `L${(0, math_1.r2)(hw)} ${(0, math_1.r2)(hh - r)}` +
+        `A${(0, math_1.r2)(r)} ${(0, math_1.r2)(r)} 0 0 1 ${(0, math_1.r2)(hw - r)} ${(0, math_1.r2)(hh)}` +
+        `L${(0, math_1.r2)(-hw + r)} ${(0, math_1.r2)(hh)}` +
+        `A${(0, math_1.r2)(r)} ${(0, math_1.r2)(r)} 0 0 1 ${(0, math_1.r2)(-hw)} ${(0, math_1.r2)(hh - r)}Z`);
+}
+
+})(__mods["shape.js"], __mods["shape.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DEFAULT_COLOR = exports.COLOR_BY_ID = exports.COLORS = exports.DEFAULT_SHAPE = exports.SHAPE_BY_ID = exports.SHAPES = void 0;
+exports.mixHex = mixHex;
+const profiles_1 = __req("profiles.js");
+const shape_1 = __req("shape.js");
+/** Ramene le rayon maximal a `max` pour que toutes les formes pesent pareil a l'oeil. */
+function normalize(radii, max = 1) {
+    const peak = Math.max(...radii);
+    if (peak <= 0)
+        return radii;
+    const k = max / peak;
+    return radii.map((r) => r * k);
+}
+const ANGLES = Array.from({ length: profiles_1.PROFILE_SAMPLES }, (_, i) => (i / profiles_1.PROFILE_SAMPLES) * Math.PI * 2);
+/** Galet : cercle deforme par deux harmoniques basses, donc irregulier mais lisse. */
+const pebble = normalize(ANGLES.map((a) => 1 + 0.075 * Math.cos(2 * a + 0.5) + 0.035 * Math.cos(3 * a + 2.1)), 1.02);
+/** Nuage : union de bosses, large en bas, deux lobes en haut. */
+const cloud = normalize((0, shape_1.unionOfCirclesProfile)([
+    { x: -0.44, y: 0.2, r: 0.54 },
+    { x: 0.46, y: 0.2, r: 0.5 },
+    { x: 0.02, y: 0.3, r: 0.6 },
+    { x: -0.24, y: -0.3, r: 0.48 },
+    { x: 0.3, y: -0.24, r: 0.44 }
+]), 1.02);
+/** Goutte : gros disque en bas, pointe effilee en haut. */
+const droplet = normalize((0, shape_1.profileFromPolygon)((0, shape_1.hullOfCircles)(0, 0.28, 0.66, 0, -0.96, 0.05), 0, 0), 1.04);
+/** Capsule couchee : enveloppe de deux disques cote a cote. */
+const capsule = (0, shape_1.profileFromPolygon)((0, shape_1.hullOfCircles)(-0.42, 0, 0.62, 0.42, 0, 0.62), 0, 0);
+exports.SHAPES = [
+    { id: 'cercle', radii: new Array(profiles_1.PROFILE_SAMPLES).fill(1) },
+    { id: 'galet', radii: pebble },
+    // 1.15 et pas 1.02 : sur une superellipse le rayon maximal est la diagonale,
+    // donc normaliser dessus donne une forme qui parait plus petite que le cercle.
+    { id: 'squircle', radii: normalize((0, shape_1.superellipseProfile)(4.2), 1.15) },
+    { id: 'capsule', radii: capsule },
+    // -90deg : un sommet vers le haut de l'ecran (y est oriente vers le bas)
+    { id: 'triangle', radii: (0, shape_1.regularPolygonProfile)(3, 1.12, 0.34, -90) },
+    // 0deg : sommets a gauche et a droite, donc aretes du haut et du bas plates
+    { id: 'hexagone', radii: (0, shape_1.regularPolygonProfile)(6, 1.04, 0.26, 0) },
+    { id: 'nuage', radii: cloud },
+    { id: 'goutte', radii: droplet }
+];
+// Map indexee par `string` et non par `ShapeId` : les appelants interrogent avec
+// une valeur relue du localStorage ou d'une prop, donc non validee.
+exports.SHAPE_BY_ID = new Map(exports.SHAPES.map((s) => [s.id, s]));
+exports.DEFAULT_SHAPE = 'cercle';
+/** Palette du personnalisateur d'origine. */
+exports.COLORS = [
+    { id: 'encre', hex: '#0a0a0c' },
+    { id: 'brun', hex: '#8b5e3c' },
+    { id: 'rouge', hex: '#e8483f' },
+    { id: 'orange', hex: '#f08a24' },
+    { id: 'ambre', hex: '#f0b429' },
+    { id: 'vert', hex: '#3ecf8e' },
+    { id: 'turquoise', hex: '#2fbfa0' },
+    { id: 'bleu', hex: '#3b93f0' },
+    { id: 'violet', hex: '#8b5cf6' },
+    { id: 'rose', hex: '#e152b0' },
+    { id: 'gris', hex: '#a3a3a3' },
+    { id: 'creme', hex: '#f1efe9' }
+];
+exports.COLOR_BY_ID = new Map(exports.COLORS.map((c) => [c.id, c]));
+exports.DEFAULT_COLOR = 'encre';
+/** Melange deux couleurs hex. Sert a la brume de profondeur des particules. */
+function mixHex(from, to, t) {
+    const parse = (h) => {
+        const v = parseInt(h.slice(1), 16);
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    };
+    const a = parse(from);
+    const b = parse(to);
+    const c = a.map((x, i) => Math.round(x + (b[i] - x) * t));
+    return `#${c.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
+})(__mods["skins.js"], __mods["skins.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SEQUENCE = exports.POSES = exports.STATE_BY_ID = exports.STATES = void 0;
+const decor_1 = __req("decor.js");
+const face_1 = __req("face.js");
+const math_1 = __req("math.js");
+const shape_1 = __req("shape.js");
+const pair = (w, h) => [
+    { w, h, open: 1 },
+    { w, h, open: 1 }
+];
+function base(over = {}) {
+    return {
+        sil: (0, shape_1.circle)(1),
+        offX: 0,
+        offY: 0,
+        gaze: { ...face_1.REST_GAZE },
+        split: face_1.EYE_SPLIT,
+        eyes: pair(face_1.EYE_W, face_1.EYE_H),
+        eyeAlpha: 1,
+        bodyAlpha: 1,
+        dots: [],
+        arcs: [],
+        notif: null,
+        dotsBehind: false,
+        ...over
+    };
+}
+/* --------------------------------------------------- formes non radiales */
+/**
+ * Barre du "!" vertical : enveloppe convexe de deux cercles.
+ * Mesure : cercle haut (0, -0.505) r 0.132, cercle bas (0, +0.130) r 0.075,
+ * flancs rectilignes. Elle est donc tronconique (rapport haut/bas 1.76).
+ */
+const BAR_UPRIGHT_CY = -0.1875;
+const BAR_UPRIGHT = (0, shape_1.profileFromPolygon)((0, shape_1.hullOfCircles)(0, -0.505, 0.132, 0, 0.13, 0.075), 0, BAR_UPRIGHT_CY);
+/** Barre du "!" penche : capsule pure (largeur constante 0.269, longueur 0.776). */
+const BAR_ITALIC = (0, shape_1.profileFromPolygon)((0, shape_1.hullOfCircles)(0, -0.2535, 0.1345, 0, 0.2535, 0.1345), 0, 0);
+const barUpright = (pose = {}) => ({
+    radii: [...BAR_UPRIGHT],
+    rot: 0,
+    cx: 0,
+    cy: BAR_UPRIGHT_CY,
+    sx: 1,
+    sy: 1,
+    ...pose
+});
+const barItalic = (pose = {}) => ({
+    radii: [...BAR_ITALIC],
+    rot: 0,
+    cx: 0,
+    cy: 0,
+    sx: 1,
+    sy: 1,
+    ...pose
+});
+/**
+ * Le point du "!" penche n'est pas un disque : c'est une goutte, bout rond
+ * (r 0.118) du cote de la barre et pointe effilee a l'oppose, longueur 0.300
+ * dans l'axe du glyphe. Centree sur le barycentre du bout rond.
+ */
+const TEAR = (0, shape_1.polyPath)((0, shape_1.hullOfCircles)(0, 0, 0.118, 0, 0.172, 0.012));
+/**
+ * Le triangle ne tourne pas sur lui-meme : son centre decrit un cercle de
+ * rayon 0.213 autour de l'origine (mesure). C'est ce decalage qui donne
+ * l'impression qu'il bascule au lieu de pivoter sur place.
+ */
+const TRI_ORBIT = 0.213;
+function spinningTriangle(rot) {
+    return (0, shape_1.silhouette)('triangle', {
+        rot,
+        cx: -TRI_ORBIT * Math.sin(rot),
+        cy: TRI_ORBIT * Math.cos(rot)
+    });
+}
+/** Onde de pulsation qui parcourt les trois points de gauche a droite. */
+function dotPulse(t, index) {
+    const p = ((((t - index * 0.5) / 1.5) % 1) + 1) % 1;
+    const k = p < 0.5 ? 0.5 - 0.5 * Math.cos(p * math_1.TAU) : 0;
+    return (0, math_1.clamp)(k * 2);
+}
+exports.STATES = [
+    {
+        id: 'idle',
+        duration: 2.4,
+        morph: 0.45,
+        blinkIn: false,
+        baseFace: true,
+        baseBody: true,
+        pose: () => base()
+    },
+    {
+        id: 'thinking',
+        duration: 2.6,
+        morph: 0.4,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: true,
+        pose: (t) => {
+            const mid = dotPulse(t, 1);
+            // Les points lateraux sortent des flancs de la boule : dans la video ils
+            // restent fusionnes avec elle 1-2 frames avant de se detacher.
+            const emerge = 0.3 + 0.7 * math_1.easings.easeOutCubic((0, math_1.clamp)(t / 0.3));
+            return base({
+                // la boule DEVIENT le point du milieu : le morph reste continu
+                sil: (0, shape_1.circle)(decor_1.DOT_R * (1 + (decor_1.DOT_PEAK - 1) * mid), { cx: decor_1.DOT_X[1] }),
+                eyeAlpha: 0,
+                dots: [0, 2].map((i) => {
+                    const k = dotPulse(t, i);
+                    return {
+                        x: decor_1.DOT_X[i] * emerge,
+                        y: 0,
+                        r: decor_1.DOT_R * (1 + (decor_1.DOT_PEAK - 1) * k),
+                        opacity: 0.55 + 0.45 * k
+                    };
+                })
+            });
+        }
+    },
+    {
+        id: 'wink',
+        duration: 1.6,
+        morph: 0.3,
+        blinkIn: true,
+        baseFace: false,
+        baseBody: true,
+        pose: () => base({
+            gaze: { yaw: -5.37, pitch: 4.55, roll: 6.7 },
+            split: 16.25,
+            // L'oeil ferme n'est pas l'oeil ouvert ecrase : c'est un tiret
+            // horizontal PLUS LARGE que l'oeil ouvert (0.447 contre 0.236).
+            eyes: [
+                { w: 0.236, h: 0.464, open: 1 },
+                { w: 0.447, h: 0.089, open: 1 }
+            ]
+        })
+    },
+    {
+        id: 'wide',
+        duration: 1.8,
+        morph: 0.55,
+        blinkIn: true,
+        baseFace: false,
+        baseBody: true,
+        pose: () => base({
+            gaze: { yaw: 6.92, pitch: -21.96, roll: 11.6 },
+            split: 18.43,
+            eyes: pair(0.356, 0.875)
+        })
+    },
+    {
+        id: 'alert',
+        duration: 2.4,
+        // le "!" revient en place a 1.6 + 0.4
+        minDuration: 2,
+        morph: 0.45,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: false,
+        pose: (t) => {
+            // Course mesuree : -0.087 -> +0.732 en 1.5 s, ease-in-out, micro-overshoot.
+            const p = (0, math_1.clamp)(t / 1.5);
+            const travel = math_1.easings.easeInOutCubic(p) * 0.82 - 0.087;
+            const back = t > 1.6 ? (0, math_1.clamp)((t - 1.6) / 0.4) : 0;
+            const x = travel * (1 - back) + 0.1 * back;
+            // Vibration secondaire a 2.5 Hz, barre et point en opposition de phase.
+            const buzz = Math.sin(t * 2.5 * math_1.TAU) * 0.005;
+            const tilt = (17.7 * Math.PI) / 180;
+            return base({
+                sil: barItalic({ rot: tilt, cx: x, cy: -0.325 - buzz }),
+                eyeAlpha: 0,
+                dots: [
+                    {
+                        // le point suit l'axe du glyphe, a 0.580 du centre de la barre
+                        x: x - Math.sin(tilt) * 0.58,
+                        y: -0.325 + Math.cos(tilt) * 0.58 + buzz * 2.8,
+                        r: 0.118,
+                        d: TEAR,
+                        rot: (tilt * 180) / Math.PI,
+                        opacity: 1
+                    }
+                ]
+            });
+        }
+    },
+    {
+        id: 'notify',
+        duration: 2.2,
+        morph: 0.5,
+        blinkIn: true,
+        baseFace: false,
+        baseBody: true,
+        pose: (t) => {
+            // Pop du point bleu : pic a +14 % vers 0.3 s puis stabilisation.
+            const p = (0, math_1.clamp)(t / 0.45);
+            const pop = 1 + (decor_1.NOTIF_POP - 1) * Math.sin(p * Math.PI) * (1 - p * 0.35);
+            const r = decor_1.NOTIF_R * (p < 1 ? pop : 1);
+            const a = (decor_1.NOTIF_ANGLE * Math.PI) / 180;
+            return base({
+                // le regard part a l'oppose de la pastille
+                gaze: { yaw: -21.94, pitch: -5.82, roll: -12.2 },
+                split: 18.89,
+                eyes: pair(0.505, 0.498),
+                notif: {
+                    x: Math.cos(a) * decor_1.NOTIF_DIST,
+                    y: Math.sin(a) * decor_1.NOTIF_DIST,
+                    r,
+                    notch: r + decor_1.NOTIF_MARGIN
+                }
+            });
+        }
+    },
+    {
+        id: 'exclaim',
+        duration: 2,
+        morph: 0.45,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: false,
+        pose: () => base({
+            sil: barUpright(),
+            eyeAlpha: 0,
+            dots: [{ x: -0.012, y: 0.526, r: 0.113, opacity: 1 }]
+        })
+    },
+    {
+        id: 'sleep',
+        duration: 2.4,
+        morph: 0.5,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: false,
+        pose: (t) => base({
+            // Rebond vertical mesure : +-0.19 autour de +0.11, periode 0.6 s.
+            sil: (0, shape_1.circle)(0.1585, { cy: 0.11 + Math.sin(t * (math_1.TAU / 0.6)) * 0.19 }),
+            eyeAlpha: 0
+        })
+    },
+    {
+        id: 'egg',
+        duration: 1.8,
+        morph: 0.4,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: true,
+        pose: () => base({
+            sil: (0, shape_1.silhouette)('egg'),
+            gaze: { yaw: 19.97, pitch: 26.01, roll: -17.1 },
+            // les yeux se resserrent comme le corps
+            split: 11.07,
+            eyes: pair(0.164, 0.385)
+        })
+    },
+    {
+        id: 'hexagon',
+        duration: 1.6,
+        morph: 0.4,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: true,
+        pose: () => base({
+            sil: (0, shape_1.silhouette)('hexagon'),
+            gaze: { yaw: 23.11, pitch: 24.42, roll: -13.3 },
+            split: 13.37,
+            eyes: pair(0.177, 0.411)
+        })
+    },
+    {
+        id: 'play',
+        duration: 2,
+        morph: 0.5,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: true,
+        pose: (t) => {
+            // Le triangle reste quasi immobile pendant que le bouquet le traverse.
+            const fade = (0, math_1.clamp)(t / 0.35) * (0, math_1.clamp)((2.2 - t) / 0.5);
+            return base({
+                sil: spinningTriangle(0),
+                gaze: { yaw: 12, pitch: -8, roll: -6 },
+                split: 15,
+                eyes: pair(0.18, 0.34),
+                // le bouquet balaie de la droite vers la gauche par-dessus le triangle
+                arcs: decor_1.SWOOSH.map((s, i) => ({
+                    id: `sw${i}`,
+                    seed: { ...s, cx: 0.45 - t * 0.42 },
+                    t,
+                    opacity: fade
+                }))
+            });
+        }
+    },
+    {
+        id: 'orbit',
+        duration: 3.4,
+        // le corps a fini de se relacher du triangle vers la boule a 1.6 + 0.9
+        minDuration: 2.5,
+        morph: 0.6,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: false,
+        pose: (t) => {
+            // Rotation mesuree : rampe sur 0.35 s puis 1.25 tour/s (sens antihoraire).
+            const ramp = math_1.easings.easeInOutCubic((0, math_1.clamp)(t / 0.35));
+            const rot = -math_1.TAU * 1.25 * t * ramp;
+            // Le corps se relache du triangle vers la boule pendant l'orbite.
+            const back = math_1.easings.easeInOutCubic((0, math_1.clamp)((t - 1.6) / 0.9));
+            const tri = spinningTriangle(rot);
+            const ball = (0, shape_1.circle)(1, { rot });
+            const sil = {
+                radii: tri.radii.map((r, i) => r + (ball.radii[i] - r) * back),
+                rot,
+                cx: tri.cx * (1 - back),
+                cy: tri.cy * (1 - back),
+                sx: 1,
+                sy: 1
+            };
+            const fade = (0, math_1.clamp)(t / 0.8) * (0, math_1.clamp)((3.6 - t) / 0.9);
+            return base({
+                sil,
+                // les yeux filent autour de la sphere ~3x plus vite que la silhouette
+                gaze: {
+                    yaw: face_1.REST_GAZE.yaw + Math.sin(t * 6.5) * 65 * (1 - back),
+                    pitch: -4 + back * 32,
+                    roll: -13
+                },
+                eyes: pair(0.18, 0.34 + back * 0.07),
+                // les anneaux entrent un par un sur 0.8 s
+                arcs: decor_1.RINGS.map((s, i) => ({
+                    id: `rg${i}`,
+                    seed: s,
+                    t,
+                    opacity: fade * (0, math_1.clamp)((t - i * 0.13) / 0.3)
+                }))
+            });
+        }
+    },
+    {
+        /**
+         * Entree dans la vue des reglages.
+         *
+         * SEUL etat qui n'est pas releve sur la video : il est CHOISI, comme la
+         * couleur `--ink`. Il emprunte le vocabulaire d'`orbit` — les memes anneaux,
+         * avec leurs parametres mesures — mais coupe court : 1 s au lieu de 3,4, la
+         * moitie des anneaux, et aucun triangle.
+         *
+         * Les deux drapeaux a `true` sont tout l'interet de cet etat :
+         *
+         * - `baseBody` laisse la forme choisie remplacer le corps, donc la vue peut
+         *   imposer le cercle et le galet ou la goutte y MORPHENT au lieu de sauter ;
+         * - `baseFace` fait porter le visage de repos, donc le suivi du curseur
+         *   s'applique des cette entree. Un etat qui aurait sa propre pose de regard
+         *   (comme `orbit`) rendrait la main a l'etat suivant en pleine course, et
+         *   les yeux sauteraient d'un coup a la reprise.
+         *
+         * Il n'est volontairement PAS dans `SEQUENCE` : ce n'est pas une animation du
+         * catalogue, c'est une transition d'interface.
+         */
+        id: 'swirl',
+        // un peu plus que le tour du regard (`TURN_TIME`, 1,1 s) : les yeux doivent
+        // etre poses a gauche avant que les anneaux ne s'effacent
+        duration: 1.3,
+        minDuration: 1.3,
+        morph: 0.3,
+        baseFace: true,
+        baseBody: true,
+        // le morph de forme est masque par un clignement, comme partout ailleurs
+        blinkIn: true,
+        pose: (t) => base({
+            // trois anneaux sur les six d'`orbit` : la moitie du bouquet suffit a le
+            // reconnaitre, et c'est autant d'arcs en moins a rasteriser par image
+            arcs: decor_1.RINGS.slice(0, 3).map((s, i) => ({
+                id: `sw${i}`,
+                seed: s,
+                t,
+                // ils entrent l'un apres l'autre puis s'effacent avant la fin du bloc,
+                // pour que la reprise au repos se fasse sur une image deja propre
+                opacity: (0, math_1.clamp)((t - i * 0.06) / 0.14) * (0, math_1.clamp)((1.22 - t) / 0.34)
+            }))
+        })
+    },
+    {
+        id: 'burst',
+        duration: 2.6,
+        // le corps est recompose a 1.7 + 0.7
+        minDuration: 2.4,
+        morph: 0.4,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: false,
+        pose: (t) => {
+            // Effondrement mesure : 1.0 -> 0.166 en 0.7 s, ease-out, sans rebond.
+            const collapse = 1 - 0.834 * math_1.easings.easeOutQuint((0, math_1.clamp)(t / 0.7));
+            const regrow = math_1.easings.easeOutQuint((0, math_1.clamp)((t - 1.7) / 0.7));
+            return base({
+                sil: (0, shape_1.circle)(collapse + (1 - collapse) * regrow),
+                eyeAlpha: (0, math_1.clamp)((t - 1.85) / 0.4),
+                dots: (0, decor_1.particles)(t, 1),
+                dotsBehind: true
+            });
+        }
+    },
+    {
+        id: 'comet',
+        duration: 2.4,
+        // le point se recompose a 1.85 + 0.6 = 2.45, soit 0.05 s apres la coupe de
+        // la video : ce reliquat se termine pendant le fondu suivant, comme dans la
+        // reference. On ne descend donc pas sous la duree mesuree.
+        minDuration: 2.4,
+        morph: 0.45,
+        baseFace: false,
+        baseBody: false,
+        blinkIn: false,
+        pose: (t) => {
+            const collapse = 1 - (1 - decor_1.COMET_DOT) * math_1.easings.easeOutQuint((0, math_1.clamp)(t / 0.55));
+            const regrow = math_1.easings.easeOutQuint((0, math_1.clamp)((t - 1.85) / 0.6));
+            const fade = (0, math_1.clamp)((t - 0.15) / 0.25) * (0, math_1.clamp)((1.95 - t) / 0.3);
+            return base({
+                // Le point derive de 0.035 vers le bas puis remonte (wobble mesure).
+                sil: (0, shape_1.circle)(collapse + (1 - collapse) * regrow, {
+                    cy: Math.sin((0, math_1.clamp)(t / 1.7) * Math.PI) * 0.035
+                }),
+                eyeAlpha: (0, math_1.clamp)((t - 2) / 0.35),
+                arcs: decor_1.COMET_RIBBONS.map((s, i) => ({ id: `cm${i}`, seed: s, t, opacity: fade }))
+            });
+        }
+    }
+];
+exports.STATE_BY_ID = new Map(exports.STATES.map((s) => [s.id, s]));
+/** Ordre de lecture de la sequence complete, calque sur la video de reference. */
+/**
+ * Date, en temps local, ou chaque etat est le plus lisible : c'est la pose que
+ * montrent les vignettes et la planche. Rendu deterministe, donc comparable
+ * d'une execution a l'autre. Le type force a couvrir tout nouvel etat.
+ */
+exports.POSES = {
+    idle: 1,
+    thinking: 1.1,
+    wink: 0.8,
+    wide: 0.8,
+    alert: 0.75,
+    notify: 0.9,
+    exclaim: 0.8,
+    sleep: 0.45,
+    egg: 0.8,
+    hexagon: 0.8,
+    play: 0.9,
+    orbit: 1.2,
+    swirl: 0.5,
+    burst: 0.45,
+    comet: 1.15
+};
+exports.SEQUENCE = [
+    'idle',
+    'thinking',
+    'wink',
+    'wide',
+    'alert',
+    'notify',
+    'exclaim',
+    'sleep',
+    'egg',
+    'hexagon',
+    'play',
+    'orbit',
+    'burst',
+    'comet'
+];
+
+})(__mods["states.js"], __mods["states.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+/**
+ * Ou poser le visage sur une forme du personnalisateur.
+ *
+ * Les yeux vivent sur une sphere, et `radiusAtAngle` les recolle au contour reel au
+ * prorata du rayon local. Ce prorata place bien leur CENTRE, mais l'oeil a une taille :
+ * la marge qui lui reste devant le bord est multipliee par le meme facteur, donc une
+ * silhouette etroite dans sa direction le pousse contre le bord jusqu'a ce que le
+ * masque l'ouvre vers l'exterieur. La gelule apparaissait comme une encoche dans le
+ * corps sur `capsule`, `triangle`, `nuage` et `goutte`.
+ *
+ * Ce module resout le probleme UNE FOIS, au chargement, et rend une table de decalages.
+ * Ce choix est l'essentiel du correctif, bien plus que la geometrie qui suit :
+ *
+ * Resolue dans la boucle de rendu, la correction reagit a tout ce qui bouge a soixante
+ * images par seconde — la derive du regard, le pointeur, l'expression en cours de
+ * morph, le bord le plus proche qui change, l'oeil le plus contraint qui change. Sept
+ * variantes ont ete ecrites ainsi et toutes produisaient un artefact de mouvement
+ * visible : tremblement permanent, saut de direction de 26 unites quand le bord de
+ * reference basculait, grossissement brusque quand la taille entrait dans le calcul.
+ * Le defaut n'etait dans aucune de leurs geometries, il etait dans le fait de resoudre
+ * par image.
+ *
+ * Le reste du moteur ne travaille pas comme ca : les poses sont DECLAREES et il ne fait
+ * que les interpoler avec des courbes connues. Un decalage tabule rentre dans ce moule.
+ * Il ne bouge pas quand le regard derive ni quand le pointeur bouge, et sur un changement
+ * de forme ou d'expression il ne fait qu'aller d'une entree de table a l'autre, sur la
+ * courbe de ce morph. Le tremblement devient impossible par construction, au lieu d'etre
+ * repousse : interpoler entre deux constantes est monotone, alors que re-resoudre le
+ * probleme sur un regard en cours d'interpolation ne l'est pas.
+ *
+ * Corollaire agreable : le solveur n'a plus aucune contrainte de continuite, puisqu'il ne
+ * tourne pas pendant l'animation. Il peut donc sonder tout un faisceau de directions et
+ * couvrir le pire cas de la derive du regard, ce qu'une version par image ne pouvait pas
+ * se permettre.
+ *
+ * La table est une constante de module, batie a l'import a partir de donnees pures :
+ * meme nature que le calendrier de clignements de `face.ts`, deterministe et sans etat,
+ * donc sans effet sur la purete de `engine.sample(t)`.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.POUR_TESTS = void 0;
+exports.decalageDesYeux = decalageDesYeux;
+const expressions_1 = __req("expressions.js");
+const face_1 = __req("face.js");
+const shape_1 = __req("shape.js");
+const skins_1 = __req("skins.js");
+const states_1 = __req("states.js");
+/** Rayon de reference du solveur. Le decalage rendu est en unites de ce rayon. */
+const R = 100;
+/**
+ * Amplitudes maximales de la vie au repos, lues sur `liveliness` : `loopNoise` est
+ * borne a 1 en valeur absolue, donc ces sommes sont des bornes exactes et non des
+ * estimations.
+ *
+ * Il faut les couvrir, sinon la correction est juste sur la pose nominale et fausse une
+ * seconde plus tard : 7 degres de lacet deplacent l'oeil d'une douzaine d'unites sur une
+ * boule de rayon 100. C'est precisement ce qui faisait deborder `capsule` + `effraye`
+ * alors qu'une mesure a un seul instant le declarait bon.
+ */
+const DERIVE_YAW = 5.5 + 1.6;
+const DERIVE_PITCH = 4.2 + 1.3;
+/** Flottement du centre, en unites de rayon de boule. */
+const DERIVE_X = 0.006;
+const DERIVE_Y = 0.007;
+/**
+ * Empreintes des deux yeux d'un visage, posees sur un profil.
+ *
+ * Une gelule est exactement un segment epaissi d'un disque de rayon `r`. Son image par
+ * la matrice tangente est donc un segment epaissi d'une ELLIPSE, et un disque du rayon
+ * de son grand axe la couvre : d'ou la plus grande valeur singuliere. La mesure reste
+ * ainsi conservatrice au sens strict, une marge positive garantissant que la gelule est
+ * dedans.
+ *
+ * Le clignement n'y est pas : un oeil ferme n'a pas besoin qu'on lui fasse de la place.
+ */
+function empreintes(visage, sil, radii) {
+    var _a;
+    const out = [];
+    const poses = (0, face_1.eyePoses)(visage.gaze, R, visage.split);
+    for (let i = 0; i < 2; i++) {
+        const e = poses[i];
+        if (e.depth <= 0.02)
+            continue;
+        const cfg = visage.eyes[i];
+        const phi = (((_a = cfg.tilt) !== null && _a !== void 0 ? _a : 0) * Math.PI) / 180;
+        const cp = Math.cos(phi);
+        const sp = Math.sin(phi);
+        const ax = e.a * cp + e.c * sp;
+        const ay = e.b * cp + e.d * sp;
+        const cx = -e.a * sp + e.c * cp;
+        const cy = -e.b * sp + e.d * cp;
+        const hw = Math.max(cfg.w * R, 0.01) / 2;
+        const hh = Math.max(cfg.h * R, 0.01) / 2;
+        const r = Math.min(hw, hh);
+        // l'axe est celui de la plus grande dimension
+        const long = hh > hw;
+        const demi = long ? hh - r : hw - r;
+        // le prorata du rayon local, exactement comme le fait le moteur
+        const fit = (0, shape_1.radiusAtAngle)(radii, Math.atan2(e.y, e.x) - sil.rot);
+        out.push({
+            x: e.x * fit,
+            y: e.y * fit,
+            ax: (long ? cx : ax) * demi,
+            ay: (long ? cy : ay) * demi,
+            r,
+            m: [ax, ay, cx, cy]
+        });
+    }
+    return out;
+}
+/**
+ * Approche la plus courte entre un contour et un segment : la distance, et le vecteur
+ * qui va du contour vers le segment — le sens qui degage.
+ *
+ * Les deux sortent de la MEME passe. Les calculer separement doublait le seul vrai cout
+ * de ce module, qui est ce balayage.
+ */
+function approche(pts, x0, y0, x1, y1) {
+    const sx = x1 - x0;
+    const sy = y1 - y0;
+    const len2 = sx * sx + sy * sy;
+    let best = Infinity;
+    let vx = 0;
+    let vy = 0;
+    for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        let t = len2 > 0 ? ((p.x - x0) * sx + (p.y - y0) * sy) / len2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = x0 + t * sx - p.x;
+        const ey = y0 + t * sy - p.y;
+        const d2 = ex * ex + ey * ey;
+        if (d2 < best) {
+            best = d2;
+            vx = ex;
+            vy = ey;
+        }
+    }
+    const d = Math.sqrt(best);
+    return { d, ux: d > 1e-9 ? vx / d : 0, uy: d > 1e-9 ? vy / d : 0 };
+}
+/**
+ * Flottement du centre au repos, en unites de viewBox. Il est ajoute au rayon de la
+ * gelule : moins d'une unite, donc l'absorber ainsi coute moins cher que de multiplier les
+ * epreuves par ses quatre coins.
+ */
+const FLOTTEMENT = Math.hypot(DERIVE_X, DERIVE_Y) * R;
+/** Marge de la gelule la plus serree, et le sens qui la degage. */
+function pire(pts, emps, tx, ty) {
+    let marge = Infinity;
+    let ux = 0;
+    let uy = 0;
+    for (const e of emps) {
+        const x = e.x + tx;
+        const y = e.y + ty;
+        const a = approche(pts, x - e.ax, y - e.ay, x + e.ax, y + e.ay);
+        // fonction d'appui de l'ellipse dans la direction de l'approche
+        const [m0, m1, m2, m3] = e.m;
+        const rayon = e.r * Math.hypot(m0 * a.ux + m1 * a.uy, m2 * a.ux + m3 * a.uy) + FLOTTEMENT;
+        if (a.d - rayon < marge) {
+            marge = a.d - rayon;
+            ux = a.ux;
+            uy = a.uy;
+        }
+    }
+    return { marge, ux, uy };
+}
+/**
+ * Directions sondees et pas de la dichotomie. Le produit des deux est le cout de
+ * construction de la table, seul chiffre a surveiller ici.
+ */
+const DIRECTIONS = 12;
+const DICHOTOMIE = 8;
+/**
+ * Le decalage a poser sur les deux yeux pour cette forme, cet etat et cette expression.
+ *
+ * Une TRANSLATION commune aux deux yeux, donc une isometrie : ecart entre les yeux,
+ * tailles et inclinaisons sont conserves au pixel. Le visage est seulement pose un peu
+ * plus bas sur un corps qui n'a pas de place en haut, ce qui est le geste qu'on ferait a
+ * la main. Les variantes qui bornaient chaque oeil separement ecartaient la paire, et
+ * celles qui mettaient le visage a l'echelle rapetissaient les yeux — visiblement.
+ *
+ * La marge visee est celle du profil D'ORIGINE, pas un degagement strict : sur le cercle
+ * l'oeil exterieur frole deja le bord, 17,3 unites pour une boule de rayon 100, et c'est
+ * voulu, c'est ce qui donne le volume. Elle est plafonnee par ce que la forme offre en son
+ * centre, sinon la demande est intenable sur un corps plat.
+ *
+ * RECHERCHE DIRECTIONNELLE et non descente. On cherche la translation de plus petite
+ * norme qui tient, donc on sonde une couronne de directions et on dichotomie la distance
+ * le long de chacune. Une descente de gradient a ete ecrite d'abord et elle ne converge
+ * pas : degager la paire d'un bord la rapproche de l'autre, si bien qu'elle tatonne et ne
+ * fait que garder son meilleur essai — passer ses tours de 40 a 18 suffisait a faire
+ * reapparaitre 34 debordements. Ici le resultat ne depend pas d'une convergence : chaque
+ * direction est resolue exactement, au pas de dichotomie pres.
+ */
+function resous(epreuves) {
+    if (!epreuves.length)
+        return { x: 0, y: 0 };
+    /** La marge la plus serree sur toutes les epreuves, pour une translation donnee. */
+    const marge = (tx, ty) => {
+        let m = Infinity;
+        for (const ep of epreuves)
+            m = Math.min(m, pire(ep.contour, ep.empreintes, tx, ty).marge);
+        return m;
+    };
+    // Marge exigee : la plus serree que le profil d'origine tolere, sur toutes les
+    // epreuves. Puis plafonnee par le plus degage que la forme puisse offrir a la paire,
+    // son centre.
+    let requis = Infinity;
+    for (const ep of epreuves) {
+        requis = Math.min(requis, pire(ep.calContour, ep.reference, 0, 0).marge);
+    }
+    /*
+     * La course doit pouvoir atteindre le centre du corps : `wide` a des gelules de 87
+     * unites de long, et sur un triangle elles ne tiennent que vers le milieu, a une
+     * cinquantaine d'unites de leur place nominale. Une course fixe les laissait dehors.
+     */
+    let mx = 0;
+    let my = 0;
+    const emps = epreuves[0].empreintes;
+    for (const e of emps) {
+        mx -= e.x / emps.length;
+        my -= e.y / emps.length;
+    }
+    const course = Math.max(0.35 * R, Math.hypot(mx, my) * 1.25);
+    // Plafond de la demande : ce que la forme offre en son centre, toujours atteignable.
+    requis = Math.min(requis, marge(mx, my));
+    /*
+     * Deja bon : le cas du cercle, et de toute forme assez large. La gelule doit RENTRER
+     * en plus de n'etre pas plus serree que sur le profil d'origine — sans cette seconde
+     * condition, une forme ou rien ne rentre satisfait la premiere de facon degeneree et
+     * on abandonnait. `wide` a des gelules de 87 unites de long, `notify` de 50 de
+     * diametre : sur un triangle ou une goutte elles debordent quoi qu'on fasse, et il
+     * faut alors viser le moins pire, pas renoncer.
+     */
+    const depart = marge(0, 0);
+    if (depart >= requis && depart >= 0)
+        return { x: 0, y: 0 };
+    const cible = Math.max(requis, 0);
+    let meilleurX = 0;
+    let meilleurY = 0;
+    let meilleureNorme = Infinity;
+    // repli quand rien ne rentre : la translation qui degage le plus, sondee au passage
+    let secoursX = 0;
+    let secoursY = 0;
+    let secours = depart;
+    for (let d = 0; d < DIRECTIONS; d++) {
+        const a = (d / DIRECTIONS) * Math.PI * 2;
+        const ux = Math.cos(a);
+        const uy = Math.sin(a);
+        if (marge(ux * course, uy * course) < cible) {
+            // cette direction ne mene nulle part ; on garde quand meme le meilleur degagement
+            // pas de solution par la, mais peut-etre un meilleur degagement
+            for (const k of [0.3, 0.6, 1]) {
+                const m = marge(ux * course * k, uy * course * k);
+                if (m > secours) {
+                    secours = m;
+                    secoursX = ux * course * k;
+                    secoursY = uy * course * k;
+                }
+            }
+            continue;
+        }
+        // la plus courte distance qui tient, le long de cette direction
+        let bas = 0;
+        let haut = course;
+        for (let i = 0; i < DICHOTOMIE; i++) {
+            const mid = (bas + haut) / 2;
+            if (marge(ux * mid, uy * mid) >= cible)
+                haut = mid;
+            else
+                bas = mid;
+        }
+        if (haut < meilleureNorme) {
+            meilleureNorme = haut;
+            meilleurX = ux * haut;
+            meilleurY = uy * haut;
+        }
+    }
+    const x = meilleureNorme === Infinity ? secoursX : meilleurX;
+    const y = meilleureNorme === Infinity ? secoursY : meilleurY;
+    // rendu en unites de RAYON DE BOULE : le moteur le remet a son echelle
+    return { x: +(x / R).toFixed(6), y: +(y / R).toFixed(6) };
+}
+/**
+ * Le visage a couvrir : celui de l'expression si l'etat l'accepte, le sien sinon.
+ *
+ * UNE entree de table par expression, et non un pire cas commun a toutes. Un pire cas
+ * paraissait plus sur — un decalage constant ne peut pas bouger quand l'expression change
+ * — mais il est intenable : sur une capsule, `neutre` a les yeux hauts et demande a
+ * descendre quand `effraye` les a bas et demande a monter. Aucune translation unique ne
+ * satisfait les deux, et la mesure le confirme (4 debordements de 4,8 unites).
+ *
+ * Une entree par expression n'est pas moins fluide pour autant : le moteur interpole
+ * entre DEUX CONSTANTES, ce qui est monotone par construction. Ce qui tremblait, c'etait
+ * de re-resoudre le probleme sur un regard en cours d'interpolation.
+ */
+function visageDe(def, pose, expr) {
+    if (def.baseFace && expr)
+        return { gaze: expr.gaze, split: expr.split, eyes: expr.eyes };
+    return { gaze: pose.gaze, split: pose.split, eyes: pose.eyes };
+}
+/** Les dates a echantillonner dans un etat : une seule si sa pose ne bouge pas. */
+function dates(def) {
+    /** Tout ce dont le solveur se sert : si rien ne bouge, une date suffit. */
+    const signature = (p) => JSON.stringify([p.gaze, p.split, p.eyes, p.sil.rot, p.sil.cx, p.sil.cy, p.sil.sx, p.sil.sy]);
+    if (signature(def.pose(0)) === signature(def.pose(def.duration)))
+        return [0];
+    const n = 3;
+    return Array.from({ length: n }, (_, i) => (i / (n - 1)) * def.duration);
+}
+/** Le decalage d'une forme sur un etat et une expression, derive comprise. */
+function decalagePour(def, radii, expr) {
+    const epreuves = [];
+    for (const t of dates(def)) {
+        const pose = def.pose(t);
+        const contour = (0, shape_1.toPoints)({ ...pose.sil, radii }, R);
+        const calContour = (0, shape_1.toPoints)(pose.sil, R);
+        const v = visageDe(def, pose, expr);
+        // Les quatre coins de la derive bornent la pose nominale, qui est leur centre : la
+        // tester en plus ne changerait aucune marge et coute une epreuve sur cinq.
+        const coins = [];
+        for (const dy of [-DERIVE_YAW, DERIVE_YAW]) {
+            for (const dp of [-DERIVE_PITCH, DERIVE_PITCH]) {
+                coins.push({
+                    ...v,
+                    gaze: { yaw: v.gaze.yaw + dy, pitch: v.gaze.pitch + dp, roll: v.gaze.roll }
+                });
+            }
+        }
+        for (const c of coins) {
+            epreuves.push({
+                empreintes: empreintes(c, pose.sil, radii),
+                reference: empreintes(c, pose.sil, pose.sil.radii),
+                contour,
+                calContour
+            });
+        }
+    }
+    return resous(epreuves);
+}
+/** Zero, la valeur commune a tout ce qui n'a rien a corriger. */
+const NUL = { x: 0, y: 0 };
+/** Clef d'une entree : l'etat, et l'expression quand l'etat l'accepte. */
+const clef = (state, expr) => `${state}|${expr !== null && expr !== void 0 ? expr : ''}`;
+/**
+ * Table des decalages, batie a l'import : une entree par (forme, etat a corps de base,
+ * expression). Seuls `idle` et `swirl` portent le visage de repos, donc seuls eux se
+ * declinent par expression — les trois autres etats a corps de base ont un visage releve
+ * sur la video et une seule entree.
+ *
+ * Clef par REFERENCE du tableau de rayons, ce qui est deja la convention du moteur : ses
+ * gardes `radii === this.shape` et `expression === this.expr` reposent sur la meme
+ * stabilite. Un profil inconnu, ou `null`, ne corrige rien — l'API accepte n'importe quel
+ * tableau et le moteur n'a pas a dependre de la prudence de ses appelants.
+ */
+function batir() {
+    return new Map(skins_1.SHAPES.map((forme) => {
+        var _a;
+        const par = new Map();
+        for (const def of states_1.STATES) {
+            if (!def.baseBody)
+                continue;
+            const expressions = def.baseFace ? [null, ...expressions_1.EXPRESSIONS] : [null];
+            for (const expr of expressions) {
+                par.set(clef(def.id, (_a = expr === null || expr === void 0 ? void 0 : expr.id) !== null && _a !== void 0 ? _a : null), decalagePour(def, forme.radii, expr));
+            }
+        }
+        return [forme.radii, par];
+    }));
+}
+const DECALAGES = batir();
+/**
+ * Decalage a appliquer aux deux yeux pour cette forme sur cet etat, en unites de rayon
+ * de boule — le moteur le remet a son echelle.
+ *
+ * Vaut zero des que la forme n'est pas au catalogue, ce qui couvre `null` et le cercle :
+ * sur le cercle les deux profils sont le meme, donc la marge est deja celle exigee et la
+ * descente sort au premier tour. La forme relevee sur la video ne bouge donc pas, sans
+ * cas particulier.
+ */
+function decalageDesYeux(radii, state, expr) {
+    var _a, _b;
+    if (!radii)
+        return NUL;
+    const par = DECALAGES.get(radii);
+    if (!par)
+        return NUL;
+    // un etat sans visage de repos n'a qu'une entree, quelle que soit l'expression
+    return (_b = (_a = par.get(clef(state, expr))) !== null && _a !== void 0 ? _a : par.get(clef(state, null))) !== null && _b !== void 0 ? _b : NUL;
+}
+/** Pour les tests : de quoi verifier la table sans refaire la geometrie. */
+/** Pour les tests : de quoi chronometrer la construction de la table. */
+exports.POUR_TESTS = { batir };
+
+})(__mods["eyefit.js"], __mods["eyefit.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.BotEngine = void 0;
+const decor_1 = __req("decor.js");
+const expressions_1 = __req("expressions.js");
+const eyefit_1 = __req("eyefit.js");
+const face_1 = __req("face.js");
+const math_1 = __req("math.js");
+const shape_1 = __req("shape.js");
+const states_1 = __req("states.js");
+const NO_LOOK = { yaw: 0, pitch: 0, mix: 0, spin: 0, wander: 1 };
+const lerpLook = (a, b, t) => ({
+    yaw: (0, math_1.lerp)(a.yaw, b.yaw, t),
+    pitch: (0, math_1.lerp)(a.pitch, b.pitch, t),
+    mix: (0, math_1.lerp)(a.mix, b.mix, t),
+    spin: (0, math_1.lerp)(a.spin, b.spin, t),
+    wander: (0, math_1.lerp)(a.wander, b.wander, t)
+});
+const lerpEye = (a, b, t) => { var _a, _b; return ({
+    w: (0, math_1.lerp)(a.w, b.w, t),
+    h: (0, math_1.lerp)(a.h, b.h, t),
+    open: (0, math_1.lerp)(a.open, b.open, t),
+    tilt: (0, math_1.lerp)((_a = a.tilt) !== null && _a !== void 0 ? _a : 0, (_b = b.tilt) !== null && _b !== void 0 ? _b : 0, t)
+}); };
+/** Interpolation de deux poses. Le decor se croise en opacite, pas en geometrie. */
+function blendPose(a, b, t) {
+    const out = 1 - t;
+    return {
+        sil: (0, shape_1.blend)(a.sil, b.sil, t),
+        offX: (0, math_1.lerp)(a.offX, b.offX, t),
+        offY: (0, math_1.lerp)(a.offY, b.offY, t),
+        gaze: {
+            yaw: (0, math_1.lerp)(a.gaze.yaw, b.gaze.yaw, t),
+            pitch: (0, math_1.lerp)(a.gaze.pitch, b.gaze.pitch, t),
+            roll: (0, math_1.lerp)(a.gaze.roll, b.gaze.roll, t)
+        },
+        split: (0, math_1.lerp)(a.split, b.split, t),
+        eyes: [lerpEye(a.eyes[0], b.eyes[0], t), lerpEye(a.eyes[1], b.eyes[1], t)],
+        eyeAlpha: (0, math_1.lerp)(a.eyeAlpha, b.eyeAlpha, t),
+        bodyAlpha: (0, math_1.lerp)(a.bodyAlpha, b.bodyAlpha, t),
+        dots: [
+            ...a.dots.map((d) => ({ ...d, opacity: d.opacity * out })),
+            ...b.dots.map((d) => ({ ...d, opacity: d.opacity * t }))
+        ],
+        arcs: [
+            ...a.arcs.map((r) => ({ ...r, id: `a${r.id}`, opacity: r.opacity * out })),
+            ...b.arcs.map((r) => ({ ...r, id: `b${r.id}`, opacity: r.opacity * t }))
+        ],
+        // la pastille appartient a un seul des deux etats, elle ne se melange pas
+        notif: t < 0.5 ? a.notif : b.notif,
+        dotsBehind: t < 0.5 ? a.dotsBehind : b.dotsBehind
+    };
+}
+/**
+ * Moteur sans horloge : `sample(t)` est une fonction pure du temps.
+ *
+ * Consequence pratique : pause, reprise, ralenti et saut a une date arbitraire
+ * donnent exactement la meme image, et le rendu est testable sans DOM.
+ */
+class BotEngine {
+    constructor(scale = 100, initial = 'idle', shape = null, expression = null) {
+        /** rayon de la boule au repos, en unites de viewBox */
+        Object.defineProperty(this, "scale", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: void 0
+        });
+        Object.defineProperty(this, "cur", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: void 0
+        });
+        Object.defineProperty(this, "prev", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: null
+        });
+        /**
+         * Pose de depart FIGEE, posee seulement quand un changement d'etat arrive alors qu'un
+         * fondu est deja en cours. Cf. `setState`.
+         */
+        Object.defineProperty(this, "departFige", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: null
+        });
+        Object.defineProperty(this, "tCur", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: 0
+        });
+        Object.defineProperty(this, "tPrev", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: 0
+        });
+        Object.defineProperty(this, "blinkAt", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: -10
+        });
+        Object.defineProperty(this, "pts", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: []
+        });
+        Object.defineProperty(this, "shape", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: null
+        });
+        Object.defineProperty(this, "shapePrev", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: null
+        });
+        Object.defineProperty(this, "shapeAt", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: -10
+        });
+        Object.defineProperty(this, "expr", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: null
+        });
+        Object.defineProperty(this, "exprPrev", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: null
+        });
+        Object.defineProperty(this, "exprAt", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: -10
+        });
+        Object.defineProperty(this, "look", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: NO_LOOK
+        });
+        Object.defineProperty(this, "lookPrev", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: NO_LOOK
+        });
+        Object.defineProperty(this, "lookAt", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: -10
+        });
+        /** duree de rattrapage en cours ; voir `LOOK_MORPH`, sa valeur par defaut */
+        Object.defineProperty(this, "lookMorph", {
+            enumerable: true,
+            configurable: true,
+            writable: true,
+            value: 0.24
+        });
+        this.scale = scale;
+        this.cur = initial;
+        this.shape = shape;
+        this.expr = expression;
+    }
+    /**
+     * Expression de repos choisie dans le personnalisateur. Comme la forme, elle
+     * glisse vers la nouvelle valeur au lieu de sauter.
+     */
+    setExpression(expression, now = 0) {
+        if (expression === this.expr)
+            return;
+        this.exprPrev = this.expr;
+        this.expr = expression;
+        this.exprAt = now;
+    }
+    /** Expression effective a l'instant `now`, morph en cours compris. */
+    exprAtTime(now) {
+        const to = this.expr;
+        const from = this.exprPrev;
+        if (!to || !from)
+            return to;
+        const k = (now - this.exprAt) / BotEngine.SHAPE_MORPH;
+        if (k >= 1)
+            return to;
+        return (0, expressions_1.blendExpression)(from, to, math_1.easings.easeOutQuint((0, math_1.clamp)(k)));
+    }
+    /**
+     * Forme choisie dans le personnalisateur. Elle ne remplace le corps que sur
+     * les etats au repos (`baseBody`) : sur les autres, la silhouette EST
+     * l'animation et ne doit pas etre ecrasee.
+     *
+     * Le changement se fait en morph, pas d'un coup : comme toutes les formes sont
+     * echantillonnees aux memes angles, il suffit d'interpoler les rayons.
+     */
+    setShape(radii, now = 0) {
+        if (radii === this.shape)
+            return;
+        this.shapePrev = this.shape;
+        this.shape = radii;
+        this.shapeAt = now;
+    }
+    /**
+     * Forme effective a l'instant `now`, morph en cours compris.
+     *
+     * Ne remet PAS `shapePrev` a null en fin de morph : `sample` doit rester une
+     * fonction pure du temps, donc relire une date passee doit redonner l'image
+     * intermediaire. On garde juste une reference de plus.
+     */
+    shapeAtTime(now) {
+        const to = this.shape;
+        const from = this.shapePrev;
+        if (!to || !from)
+            return to;
+        const k = (now - this.shapeAt) / BotEngine.SHAPE_MORPH;
+        if (k >= 1)
+            return to;
+        const t = math_1.easings.easeOutQuint((0, math_1.clamp)(k));
+        // alloue seulement pendant le morph ; hors morph on rend le tableau tel quel
+        return to.map((r, i) => { var _a; return (0, math_1.lerp)((_a = from[i]) !== null && _a !== void 0 ? _a : r, r, t); });
+    }
+    /**
+     * Nouvelle cible de regard, `null` pour revenir a celui de l'etat.
+     *
+     * Elle repart de la valeur COURANTE, et non de la cible precedente comme
+     * `setShape` : cette methode est appelee a chaque mouvement de pointeur, et
+     * repartir de l'ancienne cible ferait reculer le regard d'un cran avant
+     * chaque rattrapage — le suivi tremblerait au lieu de glisser.
+     *
+     * Meme contrat que `setShape` par ailleurs : l'etat externe entre par un
+     * setter horodate, jamais par une variable lue pendant `sample`, sinon le
+     * moteur cesse d'etre une fonction pure du temps.
+     */
+    setLook(look, now, morph = BotEngine.LOOK_MORPH) {
+        /*
+         * Une cible non finie est refusee. Le moteur GARDE la derniere : un `NaN`
+         * pose une seule fois se propagerait a chaque image et le bot ne se
+         * reposerait plus jamais. C'est arrive pour de vrai — un
+         * `getBoundingClientRect` sur une boite de taille nulle donne `0 / 0` chez
+         * l'appelant. Celui-la est corrige, mais le moteur n'a pas a dependre de la
+         * prudence de ses appelants pour rester rejouable.
+         */
+        if (look && !Number.isFinite(look.yaw + look.pitch + look.mix + look.spin + look.wander)) {
+            return;
+        }
+        this.lookPrev = this.lookAtTime(now);
+        this.look = look !== null && look !== void 0 ? look : NO_LOOK;
+        this.lookAt = now;
+        this.lookMorph = morph;
+    }
+    /** Regard effectif a l'instant `now`, rattrapage en cours compris. */
+    lookAtTime(now) {
+        const k = (now - this.lookAt) / this.lookMorph;
+        if (k >= 1)
+            return this.look;
+        return lerpLook(this.lookPrev, this.look, math_1.easings.easeOutQuint((0, math_1.clamp)(k)));
+    }
+    posed(def, t, shape, expr) {
+        let pose = def.pose(t);
+        if (def.baseBody && shape) {
+            // on garde la pose (rotation, decalage, squash) et on n'echange que le profil
+            pose = { ...pose, sil: { ...pose.sil, radii: shape } };
+        }
+        if (def.baseFace && expr) {
+            pose = { ...pose, gaze: expr.gaze, split: expr.split, eyes: expr.eyes };
+        }
+        return pose;
+    }
+    /**
+     * Decalage des yeux a l'instant `now` pour un etat donne, en unites de rayon de boule.
+     *
+     * Il est LU dans une table et interpole, jamais recalcule : `eyefit.ts` explique
+     * pourquoi cette distinction est tout le correctif. Ici il ne reste qu'a l'interpoler
+     * sur l'axe de la forme, avec exactement la courbe et la duree du morph de silhouette
+     * — c'est la meme cause, donc ce doit etre le meme mouvement.
+     *
+     * On interroge la table sur les BORNES du morph (`shapePrev` et `shape`) et non sur le
+     * profil que rend `shapeAtTime` : celui-la est un tableau neuf alloue a chaque image,
+     * donc sans identite, et il n'existe dans aucune table.
+     */
+    decalageAtTime(now, state) {
+        /**
+         * Un axe de morph : on lit la table sur ses deux BORNES et on interpole avec sa
+         * courbe. Jamais sur la valeur interpolee — celle-la n'a pas d'identite et n'existe
+         * dans aucune table, et c'est en la lui donnant a manger que les versions
+         * precedentes tremblaient.
+         */
+        const surAxe = (debut, duree, a, b) => {
+            if (a === b)
+                return b;
+            const k = (now - debut) / duree;
+            if (k >= 1)
+                return b;
+            const t = math_1.easings.easeOutQuint((0, math_1.clamp)(k));
+            return { x: (0, math_1.lerp)(a.x, b.x, t), y: (0, math_1.lerp)(a.y, b.y, t) };
+        };
+        // axe de l'expression, pour chacune des deux formes en presence
+        const parForme = (radii) => { var _a, _b; var _c, _d; return surAxe(this.exprAt, BotEngine.SHAPE_MORPH, (0, eyefit_1.decalageDesYeux)(radii, state, (_c = (_a = this.exprPrev) === null || _a === void 0 ? void 0 : _a.id) !== null && _c !== void 0 ? _c : null), (0, eyefit_1.decalageDesYeux)(radii, state, (_d = (_b = this.expr) === null || _b === void 0 ? void 0 : _b.id) !== null && _d !== void 0 ? _d : null)); };
+        // puis axe de la forme
+        return surAxe(this.shapeAt, BotEngine.SHAPE_MORPH, parForme(this.shapePrev), parForme(this.shape));
+    }
+    get state() {
+        return this.cur;
+    }
+    /**
+     * Repart sur `id` SANS etat precedent, comme un moteur neuf pose sur cet etat.
+     *
+     * C'est ce que veut dire « rembobiner » pour ce moteur. `setState` seul ne peut pas le
+     * faire : il garde l'etat quitte pour le fondre, ce qui est exactement son role en
+     * lecture, et exactement ce qu'il ne faut pas quand on revient au debut d'une sequence.
+     * Rejouer l'image 0 apres une passe complete melangeait le premier etat avec le DERNIER,
+     * et l'export GIF s'ouvrait sur une boule sans yeux — la comete a un `eyeAlpha` nul.
+     *
+     * `sample` reste une fonction pure du temps : comme `setState`, ceci est un setter DATE,
+     * appele par le pilote de la sequence, jamais pendant un echantillonnage.
+     */
+    reset(id, now) {
+        this.cur = id;
+        this.prev = null;
+        this.departFige = null;
+        this.tCur = now;
+        this.tPrev = now;
+        this.blinkAt = -10;
+    }
+    /**
+     * Origine du fondu en cours : la pose figee s'il y en a une, sinon l'etat quitte evalue
+     * a son propre temps ecoule — donc encore en train de s'animer, ce qui est voulu.
+     */
+    origine(now, shape, expr) {
+        if (this.departFige)
+            return this.departFige;
+        if (!this.prev)
+            return null;
+        const prevDef = states_1.STATE_BY_ID.get(this.prev);
+        return this.posed(prevDef, Math.max(0, now - this.tPrev), shape, expr);
+    }
+    /**
+     * Pose composite a l'instant `now`, fondu en cours compris : exactement ce que `sample`
+     * melange, avant la couche de vie au repos et de regard. Extraite pour que `setState`
+     * puisse la figer.
+     */
+    poseComposee(now) {
+        const def = states_1.STATE_BY_ID.get(this.cur);
+        const shape = this.shapeAtTime(now);
+        const expr = this.exprAtTime(now);
+        const pose = this.posed(def, Math.max(0, now - this.tCur), shape, expr);
+        const since = now - this.tCur;
+        if (since >= def.morph)
+            return pose;
+        const origine = this.origine(now, shape, expr);
+        if (!origine)
+            return pose;
+        return blendPose(origine, pose, math_1.easings.easeOutQuint((0, math_1.clamp)(since / def.morph)));
+    }
+    /**
+     * Changement d'etat, date.
+     *
+     * Le moteur ne garde qu'UNE case d'historique, donc un changement qui arrive pendant un
+     * fondu remplacait l'origine du melange par la pose PLEINE de l'etat qu'on quittait, au
+     * lieu de l'image partiellement melangee qui etait a l'ecran. Mesure sur
+     * `idle -> wide -> idle` a 100 ms : 35,9 px de saut contre 8,0 px de mouvement normal.
+     *
+     * On fige donc la pose composite courante et on melange depuis elle. Continu par
+     * construction, quel que soit le nombre de changements enchaines.
+     *
+     * Et SEULEMENT dans ce cas. Figer a chaque changement arreterait net l'animation de
+     * l'etat qu'on quitte pendant tout le fondu — le « ! » d'`alert` se figerait en pleine
+     * course — alors qu'il n'y a rien a corriger hors morph : l'etat quitte y est deja
+     * exactement l'image affichee. La lecture d'un montage, dont les blocs durent au moins
+     * le plus long fondu (`MIN_BLOCK`), ne fige donc jamais rien et rend au bit ce qu'elle
+     * rendait.
+     */
+    setState(id, now) {
+        var _a;
+        if (id === this.cur)
+            return;
+        const morph = states_1.STATE_BY_ID.get(this.cur).morph;
+        const enPleinFondu = this.prev !== null && now - this.tCur < morph;
+        this.departFige = enPleinFondu ? this.poseComposee(now) : null;
+        this.prev = this.cur;
+        this.tPrev = this.tCur;
+        this.cur = id;
+        this.tCur = now;
+        // Dans la video, chaque changement de forme est masque par un clignement.
+        if ((_a = states_1.STATE_BY_ID.get(id)) === null || _a === void 0 ? void 0 : _a.blinkIn)
+            this.blinkAt = now;
+    }
+    sample(now) {
+        var _a;
+        const R = this.scale;
+        const def = states_1.STATE_BY_ID.get(this.cur);
+        const shape = this.shapeAtTime(now);
+        const expr = this.exprAtTime(now);
+        let pose = this.posed(def, Math.max(0, now - this.tCur), shape, expr);
+        let decalage = this.decalageAtTime(now, this.cur);
+        // --- transition -------------------------------------------------------
+        const since = now - this.tCur;
+        // L'etat precedent n'est jamais purge : `since < def.morph` suffit a
+        // l'ignorer une fois le fondu passe, et l'oublier rendrait le moteur non
+        // rejouable — relire une date d'avant la fin du fondu ne le retrouverait
+        // plus. C'est l'optimisation qui parait innocente et qui casse tout.
+        const origine = since < def.morph ? this.origine(now, shape, expr) : null;
+        if (origine) {
+            // Ease-out exponentiel : c'est la courbe mesuree sur la video. Le corps
+            // n'a pas d'overshoot (seuls la pastille et l'ouverture des yeux en ont).
+            // Le ratio est borne : relire une date ANTERIEURE au changement d'etat
+            // donnerait un ratio negatif, que l'ease-out extrapole — la silhouette
+            // part alors trente fois trop loin.
+            const ratio = math_1.easings.easeOutQuint((0, math_1.clamp)(since / def.morph));
+            pose = blendPose(origine, pose, ratio);
+            // Le decalage des yeux suit la MEME courbe que la silhouette qui le motive. Il vient
+            // de l'etat quitte, que `setState` renseigne toujours en meme temps que l'origine —
+            // le test est la pour le typage, pas pour un cas reel.
+            const quitte = this.prev;
+            if (quitte) {
+                const avant = this.decalageAtTime(now, quitte);
+                decalage = {
+                    x: (0, math_1.lerp)(avant.x, decalage.x, ratio),
+                    y: (0, math_1.lerp)(avant.y, decalage.y, ratio)
+                };
+            }
+        }
+        // --- vie au repos -----------------------------------------------------
+        const alive = pose.eyeAlpha > 0.01;
+        const look = this.lookAtTime(now);
+        const life = (0, face_1.liveliness)(now, { wander: alive ? look.wander : 0, blink: alive });
+        const gaze = {
+            // Les deux visees REMPLACENT celles de la pose au lieu de s'y ajouter (voir
+            // `Look`), et le tour se retranche en chemin. La derive s'ajoute APRES le
+            // melange, sinon la cible l'annulerait en meme temps que la pose — or elle
+            // doit survivre a une tete tournee sans pointeur.
+            yaw: (0, math_1.lerp)(pose.gaze.yaw, look.yaw, look.mix) + life.dYaw - look.spin,
+            pitch: (0, math_1.lerp)(pose.gaze.pitch, look.pitch, look.mix) + life.dPitch,
+            // le roulis, lui, ne suit rien : la tete du bot est penchee de -13deg dans
+            // la video, et la faire rouler avec le curseur casse cette signature
+            roll: pose.gaze.roll + life.dRoll
+        };
+        // clignement declenche par le changement d'etat, en plus du calendrier
+        const forced = (0, math_1.clamp)((now - this.blinkAt) / 0.2);
+        const forcedLid = forced < 1 ? Math.abs(forced * 2 - 1) : 1;
+        const lid = Math.min(life.lid, forcedLid);
+        const offX = pose.offX + life.driftX;
+        const offY = pose.offY + life.driftY;
+        // --- corps ------------------------------------------------------------
+        const sil = {
+            ...pose.sil,
+            cx: pose.sil.cx + offX,
+            cy: pose.sil.cy + offY,
+            sy: pose.sil.sy * life.breath
+        };
+        const bodyPath = (0, shape_1.closedPath)((0, shape_1.toPoints)(sil, R, this.pts));
+        // --- yeux -------------------------------------------------------------
+        // Les yeux vivent sur une sphere de rayon 1 ; des que la silhouette n'est
+        // plus un cercle, on les ramene au prorata du rayon reel dans leur
+        // direction, sinon ils debordent et le masque les coupe.
+        const bodyRadius = (x, y) => (0, shape_1.radiusAtAngle)(pose.sil.radii, Math.atan2(y, x) - pose.sil.rot);
+        const eyes = [];
+        if (pose.eyeAlpha > 0.01) {
+            const poses = (0, face_1.eyePoses)(gaze, R, pose.split);
+            for (let i = 0; i < 2; i++) {
+                const e = poses[i];
+                if (e.depth <= 0.02)
+                    continue;
+                const cfg = pose.eyes[i];
+                const fit = bodyRadius(e.x, e.y);
+                // Inclinaison propre de l'oeil : on compose le repere tangent avec une
+                // rotation dans le plan de l'oeil (Basis x Rot). C'est ce qui permet des
+                // inclinaisons en miroir entre les deux yeux.
+                const phi = (((_a = cfg.tilt) !== null && _a !== void 0 ? _a : 0) * Math.PI) / 180;
+                const cp = Math.cos(phi);
+                const sp = Math.sin(phi);
+                const ax = e.a * cp + e.c * sp;
+                const ay = e.b * cp + e.d * sp;
+                const cx2 = -e.a * sp + e.c * cp;
+                const cy2 = -e.b * sp + e.d * cp;
+                // Le clignement s'applique APRES tout ca : c'est un ecrasement vertical
+                // a l'ecran, pas le long de l'axe de la gelule.
+                const k = (0, face_1.blinkScale)(Math.min(lid, cfg.open));
+                eyes.push({
+                    d: (0, shape_1.capsulePath)(cfg.w * R, cfg.h * R),
+                    matrix: `matrix(${(0, math_1.r2)(ax)},${(0, math_1.r2)(ay * k)},${(0, math_1.r2)(cx2)},${(0, math_1.r2)(cy2 * k)},${(0, math_1.r2)(e.x * fit + (offX + decalage.x) * R)},${(0, math_1.r2)(e.y * fit + (offY + decalage.y) * R)})`,
+                    alpha: pose.eyeAlpha * (0, math_1.clamp)(e.depth / 0.12)
+                });
+            }
+        }
+        // --- decor ------------------------------------------------------------
+        const dots = pose.dots
+            .filter((p) => p.opacity > 0.01 && p.r > 0.0005)
+            .map((p) => ({ ...p, x: (p.x + offX) * R, y: (p.y + offY) * R, r: p.r * R }));
+        // la pastille est posee sur le contour : elle suit donc la forme aussi
+        const nFit = pose.notif ? bodyRadius(pose.notif.x, pose.notif.y) : 1;
+        const nx = pose.notif ? (pose.notif.x * nFit + offX) * R : 0;
+        const ny = pose.notif ? (pose.notif.y * nFit + offY) * R : 0;
+        const notif = pose.notif ? { x: nx, y: ny, r: pose.notif.r * R } : null;
+        const notch = pose.notif ? { x: nx, y: ny, r: pose.notif.notch * R } : null;
+        return {
+            bodyPath,
+            bodyAlpha: pose.bodyAlpha,
+            eyes,
+            dots,
+            dotsBehind: pose.dotsBehind,
+            // Les etats declarent des arcs en unites de rayon de boule ; le moteur
+            // est le seul a connaitre l'echelle du viewBox, donc c'est lui qui trace.
+            arcs: pose.arcs
+                .filter((a) => a.opacity > 0.01)
+                .map((a) => (0, decor_1.arcRender)(a.seed, a.t, R, a.id, a.opacity)),
+            notif,
+            notch
+        };
+    }
+}
+exports.BotEngine = BotEngine;
+/** duree du morph quand on change la forme du corps */
+Object.defineProperty(BotEngine, "SHAPE_MORPH", {
+    enumerable: true,
+    configurable: true,
+    writable: true,
+    value: 0.45
+});
+/**
+ * Duree de rattrapage du regard vers la cible. Plus court que `SHAPE_MORPH` :
+ * un regard qui suit doit paraitre attentif, pas visqueux. Comme la cible est
+ * reposee a chaque mouvement de souris, c'est cette duree qui donne au suivi
+ * son inertie — le regard n'atteint jamais tout a fait un curseur qui bouge.
+ */
+Object.defineProperty(BotEngine, "LOOK_MORPH", {
+    enumerable: true,
+    configurable: true,
+    writable: true,
+    value: 0.24
+});
+
+})(__mods["engine.js"], __mods["engine.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+"use strict";
+/**
+ * Le repere de tout ce que le moteur rend.
+ *
+ * `engine.sample()` sort des coordonnees en unites de viewBox, et ces deux nombres en sont
+ * la definition : sans eux, une sortie du moteur ne veut rien dire. Ils vivaient dans
+ * `BloubBot.vue`, donc hors d'atteinte — un `<script setup>` n'exporte rien — et
+ * `export.ts` en redisait un a la main avec le commentaire qui nommait le probleme.
+ *
+ * Ils sont ici parce que `src/bot/` est ce qui se lit et se consomme du dehors : le
+ * composant Vue est UN client du moteur, pas sa definition.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DEMI_VIEWBOX = exports.RAYON = void 0;
+/**
+ * Rayon de la boule au repos, en unites de viewBox. C'est le `scale` que le composant
+ * passe a `BotEngine`.
+ *
+ * Choisi et non mesure : c'est l'unite de travail. Tout le reste du dossier s'exprime en
+ * fractions de ce rayon, ce qui rend les mesures relevees sur la video independantes de la
+ * taille d'affichage.
+ */
+exports.RAYON = 100;
+/**
+ * Demi-cote du viewBox affiche. La marge au-dela du rayon loge les anneaux.
+ *
+ * Ce n'est pas une valeur libre : les anneaux de l'orbite et le swoosh de la comete montent
+ * a 1,4 fois le rayon, soit 140. Rien ne les borne au runtime — c'est le reglage a la main
+ * des tableaux `RINGS` et `SWOOSH` (`decor.ts`) qui les tient sous 158, et un test le
+ * verrouille.
+ */
+exports.DEMI_VIEWBOX = 158;
+
+})(__mods["repere.js"], __mods["repere.js"].exports, function (k) { return __req(k); });
+(function (module, exports, require) {
+exports.BotEngine = __req("engine.js").BotEngine;
+exports.skins = __req("skins.js");
+exports.expressions = __req("expressions.js");
+exports.repere = __req("repere.js");
+
+})(__mods["__entry.js"], __mods["__entry.js"].exports, function (k) { return __req(k); });
+return __req("__entry.js");
+})();

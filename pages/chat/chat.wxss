@@ -1,0 +1,127 @@
+/* 吉伊通信 // 黑底赛博青 HUD */
+.chat-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 24rpx 24rpx 40rpx;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(34,211,238,0.10), transparent 55%),
+    #05070c;
+  color: #22d3ee;
+  font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
+}
+
+/* 顶部 HUD */
+.hud-top { padding: 12rpx 4rpx 20rpx; }
+.hud-tag {
+  display: inline-block;
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  color: #67e8f9;
+  border: 1rpx solid rgba(34,211,238,0.45);
+  border-radius: 6rpx;
+  padding: 6rpx 14rpx;
+  background: rgba(34,211,238,0.08);
+}
+.hud-title {
+  margin-top: 18rpx;
+  font-size: 52rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
+  color: #22d3ee;
+  text-shadow: 0 0 18rpx rgba(34,211,238,0.55);
+}
+.hud-sub {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: rgba(103,232,249,0.7);
+  letter-spacing: 1rpx;
+}
+
+/* 分区切换 */
+.seg {
+  display: flex;
+  margin: 20rpx 0 28rpx;
+  border: 1rpx solid rgba(34,211,238,0.35);
+  border-radius: 10rpx;
+  overflow: hidden;
+}
+.seg-item {
+  flex: 1;
+  text-align: center;
+  padding: 18rpx 0;
+  font-size: 26rpx;
+  color: rgba(103,232,249,0.75);
+  background: rgba(34,211,238,0.04);
+  border-right: 1rpx solid rgba(34,211,238,0.2);
+}
+.seg-item:last-child { border-right: none; }
+.seg-item.active {
+  color: #05070c;
+  background: #22d3ee;
+  font-weight: 700;
+  box-shadow: 0 0 20rpx rgba(34,211,238,0.5);
+}
+
+/* 分区标题 */
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  color: #67e8f9;
+  padding: 0 4rpx 16rpx;
+  border-bottom: 1rpx solid rgba(34,211,238,0.25);
+  margin-bottom: 20rpx;
+}
+.section-head text:last-child { color: rgba(103,232,249,0.6); }
+
+/* 表情网格 */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18rpx;
+}
+.cell {
+  width: calc((100% - 36rpx) / 3);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18rpx 6rpx 14rpx;
+  border: 1rpx solid rgba(34,211,238,0.28);
+  border-radius: 12rpx;
+  background: linear-gradient(160deg, rgba(34,211,238,0.07), rgba(5,7,12,0.4));
+}
+.avatar-box {
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #05070c;
+  box-shadow: 0 0 24rpx rgba(34,211,238,0.22) inset;
+}
+.cell-name {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #a5f3fc;
+  font-weight: 600;
+}
+.cell-id {
+  margin-top: 4rpx;
+  font-size: 18rpx;
+  color: rgba(103,232,249,0.5);
+}
+
+/* 底部状态 */
+.hud-status-line {
+  margin-top: 32rpx;
+  padding: 16rpx;
+  text-align: center;
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
+  color: rgba(103,232,249,0.8);
+  border-top: 1rpx solid rgba(34,211,238,0.25);
+}

@@ -8,7 +8,8 @@
     "pages/compass/compass",
     "pages/clock/clock",
     "pages/level/level",
-    "pages/danmu/danmu"
+    "pages/danmu/danmu",
+    "pages/chat/chat"
   ],
   "window": {
     "navigationBarBackgroundColor": "#111827",

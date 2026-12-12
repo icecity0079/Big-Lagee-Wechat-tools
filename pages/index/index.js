@@ -17,7 +17,8 @@ Page({
       { name: 'LED弹幕', icon: '幕', desc: '滚动字幕·可横屏', from: '#38bdf8', to: '#0ea5e9', url: '/pages/danmu/danmu' },
       { name: '水平仪', icon: '平', desc: '坡度校准', from: '#34d399', to: '#10b981', url: '/pages/level/level' },
       { name: '全屏时钟', icon: '钟', desc: '农历节气·可横屏', from: '#64748b', to: '#1e293b', url: '/pages/clock/clock' },
-      { name: '摩斯码', icon: '码', desc: '文字·电码·闪光', from: '#2dd4bf', to: '#0d9488', url: '/pages/morse/morse' }
+      { name: '摩斯码', icon: '码', desc: '文字·电码·闪光', from: '#2dd4bf', to: '#0d9488', url: '/pages/morse/morse' },
+      { name: '吉伊通信', icon: '伊', desc: '全表情·赛博青', from: '#22d3ee', to: '#0891b2', url: '/pages/chat/chat' }
     ]
   },
 

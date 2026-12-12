@@ -1,0 +1,10 @@
+<canvas
+  type="2d"
+  id="{{canvasId}}"
+  class="bot-canvas"
+  style="width:{{size}}px;height:{{size}}px;"
+  bindtouchmove="onTouchMove"
+  bindtouchend="onTouchEnd"
+  bindtouchcancel="onTouchEnd"
+  disable-scroll="{{false}}"
+></canvas>
